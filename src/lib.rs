@@ -375,6 +375,28 @@
 /// - Handling connection lifecycle (connect, disconnect)
 pub mod client;
 
+/// Core states, errors, traits, scheduler, and logger for the DXLink API.
+pub mod core;
+
+/// DOM (Depth of Market) service.
+pub mod dom;
+
+/// FEED service and typed market events.
+pub mod feed;
+
+/// INDICHART service.
+pub mod indichart;
+
+/// Protobuf RPC binding.
+#[cfg(feature = "protobuf")]
+pub mod protobuf;
+
+/// RPC service over `CHANNEL_DATA`.
+pub mod rpc;
+
+/// WebSocket transport connector, channel, and client.
+pub mod websocket;
+
 /// WebSocket connection management module.
 ///
 /// This module defines the `WebSocketConnection` struct, which provides low-level
@@ -428,6 +450,11 @@ pub mod messages;
 mod utils;
 
 pub use client::{ConnectionState, DXLinkClient, OverflowPolicy, ReconnectPolicy};
+pub use core::{
+    AuthState, ChannelMessage, ChannelNotReady, ChannelOptions, ChannelState, ConnectionDetails,
+    DXLinkChannel, DefaultScheduler, ErrorType, ListenerId, LogLevel, Logger, Scheduler,
+    SendErrorFailure, loggable_url,
+};
 pub use error::DXLinkError;
 pub use events::{ALL_EVENT_TYPES, EventType, MarketEvent};
 pub use messages::FeedSubscription;

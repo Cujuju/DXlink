@@ -40,6 +40,13 @@ This crate keeps those guarantees across threads.
 - Timers and connector callbacks can race with cancellation. Each carries the connection epoch it
   belongs to and rechecks its precondition under the lock.
 
+### Ownership
+
+- Dropping the last handle of a feed, DOM or INDICHART service closes its channel. Its streams count
+  as handles. Its channel listeners hold weak references, so nothing keeps itself alive.
+- Dropping the last handle of a client, counting its channels and services, disconnects it. Timers
+  and connector callbacks hold weak references. Channel state lives in the client.
+
 ## `core`
 
 ```rust
@@ -243,7 +250,7 @@ pub struct FeedAcceptConfig { accept_aggregation_period: Option<f64>, accept_dat
 pub struct FeedConfig { aggregation_period: Option<f64>, data_format: FeedDataFormat /*Full until told*/,
                         event_fields: BTreeMap<String, Vec<String>> }
 pub struct FeedSubscription { event_type: String, symbol: String, from_time: Option<i64>, source: Option<String> }
-pub struct FeedEvent(Map<String, Value>);   // event_type(), event_symbol(), get(), get_f64() (accepts "NaN", "Infinity", "-Infinity"), get_i64(), get_str(), get_bool()
+pub struct FeedEvent { /* event type, shared field names, values */ }   // event_type(), event_symbol(), get(), iter(), get_f64() (accepts "NaN", "Infinity", "-Infinity"), get_i64(), get_str(), get_bool()
 
 DXLinkFeed::new(client: &dyn DXLinkClient, contract, options) // Clone handle
   id, contract, channel, state, configure, config, subscriptions, add_subscriptions, remove_subscriptions,
@@ -369,6 +376,7 @@ fn try_stream_stream<…>(&self, method, input: impl Stream<Item = Result<Req, R
 | Integers above 2^53 | Rounded | Exact |
 | Clearing with nothing else pending | `subscriptions()` keeps the old entries | Emptied |
 | Effects of a nested listener call | Run inside the call | Run after the current effects |
+| Dropping every handle | Client and services keep running | Service closes, client disconnects |
 | Unset numeric config | `NaN` | `None` |
 | Event delivery as a stream | Listener only | Listener, or stream with a drop counter |
 | Client-side transport options | Custom connector | Custom connector, or `ConnectorOptions` |
