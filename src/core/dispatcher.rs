@@ -1,6 +1,8 @@
 use std::collections::VecDeque;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use super::{ChannelMessage, DXLinkChannel, Logger};
 
 /// Boxed side effect executed outside any state lock.
 pub(crate) type Effect = Box<dyn FnOnce() + Send + 'static>;
@@ -123,4 +125,21 @@ fn panic_message(payload: &(dyn std::any::Any + Send)) -> &str {
     } else {
         "unknown panic"
     }
+}
+
+/// Queues a channel send as a dispatched effect, logging `ChannelNotReady` at debug.
+pub(crate) fn push_send(
+    effects: &mut Effects,
+    channel: &Arc<dyn DXLinkChannel>,
+    logger: &Logger,
+    msg: ChannelMessage,
+) {
+    let ch = Arc::clone(channel);
+    let log = logger.clone();
+    effects.push(move || {
+        let msg_type = msg.message_type.clone();
+        if let Err(err) = ch.send(msg) {
+            log.debug(format!("skipped {msg_type} send: {err}"));
+        }
+    });
 }

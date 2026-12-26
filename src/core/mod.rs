@@ -8,6 +8,7 @@ mod logger;
 mod scheduler;
 mod traits;
 mod types;
+pub(crate) mod wire_num;
 
 #[cfg(test)]
 pub(crate) mod testing;
@@ -15,7 +16,7 @@ pub(crate) mod testing;
 mod tests;
 
 #[allow(unused_imports)]
-pub(crate) use dispatcher::{Dispatcher, Effects};
+pub(crate) use dispatcher::{Dispatcher, Effects, push_send};
 pub use listeners::ListenerId;
 #[allow(unused_imports)]
 pub(crate) use listeners::Listeners;
