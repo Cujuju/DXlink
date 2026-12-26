@@ -1,0 +1,22 @@
+{
+  "name": "protobuf-malformed-response",
+  "description": "Malformed protobuf JSON response (wrong JSON type) fails decoding and cancels channel",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "protobufCall", "ref": "p1", "service": "parity.v1.EchoService", "method": "Echo", "style": "unary", "request": {} } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "parity.v1.EchoService" } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "parity.v1.EchoService" } },
+    { "expect": { "type": "CHANNEL_DATA", "channel": 1 } },
+    { "send": { "type": "CHANNEL_DATA", "channel": 1, "payload": { "flag": "not-a-bool" } } },
+    { "expect": { "type": "CHANNEL_CANCEL", "channel": 1 } },
+    { "settle": 60 },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}

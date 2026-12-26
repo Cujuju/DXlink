@@ -1,0 +1,67 @@
+{
+  "name": "protobuf-unary-types",
+  "description": "Unary protobuf RPC exercising all field kinds, int64 > 2^53, NaN/Infinity, bytes, Timestamp, map and oneof",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": {
+      "op": "protobufCall",
+      "ref": "p1",
+      "service": "parity.v1.EchoService",
+      "method": "Echo",
+      "style": "unary",
+      "request": {
+        "i64Val": "9007199254740993",
+        "u64Val": "18446744073709551615",
+        "dblVal": "NaN",
+        "flag": true,
+        "raw": "aGVsbG8=",
+        "status": "STATUS_OK",
+        "nested": { "label": "sub", "code": 7 },
+        "tags": ["a", "b"],
+        "attrs": { "k1": 10, "k2": 20 },
+        "text": "chosen",
+        "ts": "2025-01-02T03:04:05.123Z"
+      }
+    } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "parity.v1.EchoService", "parameters": { "methodName": "Echo" } } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "parity.v1.EchoService" } },
+    { "expect": { "type": "CHANNEL_DATA", "channel": 1, "payload": { "i64Val": "9007199254740993", "dblVal": "NaN" } } },
+    { "send": { "type": "CHANNEL_DATA", "channel": 1, "payload": {
+      "i64Val": "-9007199254740993",
+      "u64Val": "9007199254740995",
+      "dblVal": "Infinity",
+      "flag": true,
+      "raw": "d29ybGQ=",
+      "status": "STATUS_FAIL",
+      "nested": { "label": "out", "code": 9 },
+      "tags": ["x"],
+      "attrs": { "a": 1 },
+      "count": 42,
+      "ts": "2026-06-07T08:09:10Z"
+    } } },
+    { "send": { "type": "CHANNEL_CLOSED", "channel": 1 } },
+    { "settle": 60 },
+    { "client": {
+      "op": "protobufCall",
+      "ref": "p2",
+      "service": "parity.v1.EchoService",
+      "method": "Echo",
+      "style": "unary",
+      "request": { "dblVal": "-Infinity" }
+    } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 3, "service": "parity.v1.EchoService", "parameters": { "methodName": "Echo" } } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 3, "service": "parity.v1.EchoService" } },
+    { "expect": { "type": "CHANNEL_DATA", "channel": 3, "payload": { "dblVal": "-Infinity" } } },
+    { "send": { "type": "CHANNEL_DATA", "channel": 3, "payload": { "dblVal": "NaN" } } },
+    { "send": { "type": "CHANNEL_CLOSED", "channel": 3 } },
+    { "settle": 60 },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}

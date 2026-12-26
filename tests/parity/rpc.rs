@@ -97,23 +97,43 @@ impl ClientDriver {
 
     pub(crate) fn rpc_input(&self, op: &Value) -> Result<(), String> {
         let r = req_str(op, "ref")?;
-        let Some(RefEntry::Rpc {
-            input_tx: Some(tx), ..
-        }) = self.refs.get(r)
-        else {
-            return Err(format!("rpcInput on non-bidi ref \"{r}\""));
-        };
-        let _ = tx.send(Ok(op.get("payload").cloned().unwrap_or(Value::Null)));
-        Ok(())
+        let payload = op.get("payload").cloned().unwrap_or(Value::Null);
+        match self.refs.get(r) {
+            Some(RefEntry::Rpc {
+                input_tx: Some(tx), ..
+            }) => {
+                let _ = tx.send(Ok(payload));
+                Ok(())
+            }
+            #[cfg(feature = "protobuf")]
+            Some(RefEntry::Protobuf {
+                input_tx: Some(tx),
+                input_desc,
+                ..
+            }) => {
+                let msg = prost_reflect::DynamicMessage::deserialize(input_desc.clone(), payload)
+                    .map_err(|e| format!("invalid protobuf input payload: {e}"))?;
+                let _ = tx.send(msg);
+                Ok(())
+            }
+            _ => Err(format!("rpcInput on non-bidi ref \"{r}\"")),
+        }
     }
 
     pub(crate) fn rpc_input_end(&mut self, op: &Value) -> Result<(), String> {
         let r = req_str(op, "ref")?;
-        let Some(RefEntry::Rpc { input_tx, .. }) = self.refs.get_mut(r) else {
-            return Err(format!("rpcInputEnd on non-rpc ref \"{r}\""));
-        };
-        *input_tx = None;
-        Ok(())
+        match self.refs.get_mut(r) {
+            Some(RefEntry::Rpc { input_tx, .. }) => {
+                *input_tx = None;
+                Ok(())
+            }
+            #[cfg(feature = "protobuf")]
+            Some(RefEntry::Protobuf { input_tx, .. }) => {
+                *input_tx = None;
+                Ok(())
+            }
+            _ => Err(format!("rpcInputEnd on non-rpc ref \"{r}\"")),
+        }
     }
 
     pub(crate) fn rpc_input_error(&self, op: &Value) -> Result<(), String> {
@@ -134,8 +154,11 @@ impl ClientDriver {
 
     pub(crate) fn rpc_cancel(&mut self, op: &Value) -> Result<(), String> {
         let r = req_str(op, "ref")?;
-        let Some(RefEntry::Rpc { cancel_tx, .. }) = self.refs.get_mut(r) else {
-            return Err(format!("rpcCancel on non-rpc ref \"{r}\""));
+        let cancel_tx = match self.refs.get_mut(r) {
+            Some(RefEntry::Rpc { cancel_tx, .. }) => cancel_tx,
+            #[cfg(feature = "protobuf")]
+            Some(RefEntry::Protobuf { cancel_tx, .. }) => cancel_tx,
+            _ => return Err(format!("rpcCancel on non-rpc ref \"{r}\"")),
         };
         if let Some(tx) = cancel_tx.take() {
             let _ = tx.send(());

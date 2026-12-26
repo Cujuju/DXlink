@@ -1,5 +1,7 @@
 mod driver;
 mod normalize;
+#[cfg(feature = "protobuf")]
+mod protobuf;
 mod rpc;
 mod serialize;
 mod server;
@@ -50,6 +52,14 @@ async fn parity_scenarios() {
             vec![stem.to_owned()]
         }
         None => scenario_stems.into_iter().collect(),
+    };
+    let selected: Vec<String> = if cfg!(feature = "protobuf") {
+        selected
+    } else {
+        selected
+            .into_iter()
+            .filter(|s| !s.starts_with("protobuf-"))
+            .collect()
     };
 
     let mut failures: Vec<(String, String)> = stream::iter(selected)

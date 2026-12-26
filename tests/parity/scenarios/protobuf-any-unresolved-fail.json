@@ -1,0 +1,22 @@
+{
+  "name": "protobuf-any-unresolved-fail",
+  "description": "Response with unresolved google.protobuf.Any fails decoding by default",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "protobufCall", "ref": "p1", "service": "parity.v1.EchoService", "method": "Echo", "style": "unary", "request": {} } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "parity.v1.EchoService" } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "parity.v1.EchoService" } },
+    { "expect": { "type": "CHANNEL_DATA", "channel": 1 } },
+    { "send": { "type": "CHANNEL_DATA", "channel": 1, "payload": { "detail": { "@type": "type.googleapis.com/parity.v1.Unknown", "x": 1 } } } },
+    { "expect": { "type": "CHANNEL_CANCEL", "channel": 1 } },
+    { "settle": 60 },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}

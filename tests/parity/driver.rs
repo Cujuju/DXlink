@@ -39,6 +39,12 @@ pub(crate) enum RefEntry {
         input_tx: Option<mpsc::UnboundedSender<Result<Value, RpcError>>>,
         cancel_tx: Option<oneshot::Sender<()>>,
     },
+    #[cfg(feature = "protobuf")]
+    Protobuf {
+        input_tx: Option<mpsc::UnboundedSender<prost_reflect::DynamicMessage>>,
+        input_desc: prost_reflect::MessageDescriptor,
+        cancel_tx: Option<oneshot::Sender<()>>,
+    },
 }
 
 pub(crate) struct ClientDriver {
@@ -114,10 +120,19 @@ impl ClientDriver {
 
     pub(crate) fn destroy(&mut self) {
         for entry in self.refs.values_mut() {
-            if let RefEntry::Rpc { cancel_tx, .. } = entry
-                && let Some(tx) = cancel_tx.take()
-            {
-                let _ = tx.send(());
+            match entry {
+                RefEntry::Rpc { cancel_tx, .. } => {
+                    if let Some(tx) = cancel_tx.take() {
+                        let _ = tx.send(());
+                    }
+                }
+                #[cfg(feature = "protobuf")]
+                RefEntry::Protobuf { cancel_tx, .. } => {
+                    if let Some(tx) = cancel_tx.take() {
+                        let _ = tx.send(());
+                    }
+                }
+                _ => {}
             }
         }
         self.client.disconnect();
@@ -175,6 +190,8 @@ impl ClientDriver {
             }
             "chartClose" => self.ref_chart(rf()?)?.close(),
             "rpcCall" => self.rpc_call(op)?,
+            #[cfg(feature = "protobuf")]
+            "protobufCall" => self.protobuf_call(op)?,
             "rpcInput" => self.rpc_input(op)?,
             "rpcInputEnd" => self.rpc_input_end(op)?,
             "rpcInputError" => self.rpc_input_error(op)?,
@@ -205,6 +222,8 @@ impl ClientDriver {
                 RefEntry::Dom(d) => Some(d.state()),
                 RefEntry::Chart(c) => Some(c.state()),
                 RefEntry::Rpc { .. } => None,
+                #[cfg(feature = "protobuf")]
+                RefEntry::Protobuf { .. } => None,
             };
             if let Some(s) = st {
                 channels.insert(rf.clone(), ser::chan_state_str(s).into());

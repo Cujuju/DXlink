@@ -1,0 +1,129 @@
+{
+  "file": [
+    {
+      "name": "google/protobuf/timestamp.proto",
+      "package": "google.protobuf",
+      "syntax": "proto3",
+      "messageType": [
+        {
+          "name": "Timestamp",
+          "field": [
+            { "name": "seconds", "number": 1, "label": "LABEL_OPTIONAL", "type": "TYPE_INT64", "jsonName": "seconds" },
+            { "name": "nanos", "number": 2, "label": "LABEL_OPTIONAL", "type": "TYPE_INT32", "jsonName": "nanos" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "google/protobuf/any.proto",
+      "package": "google.protobuf",
+      "syntax": "proto3",
+      "messageType": [
+        {
+          "name": "Any",
+          "field": [
+            { "name": "type_url", "number": 1, "label": "LABEL_OPTIONAL", "type": "TYPE_STRING", "jsonName": "typeUrl" },
+            { "name": "value", "number": 2, "label": "LABEL_OPTIONAL", "type": "TYPE_BYTES", "jsonName": "value" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "parity/v1/parity.proto",
+      "package": "parity.v1",
+      "syntax": "proto3",
+      "dependency": [
+        "google/protobuf/timestamp.proto",
+        "google/protobuf/any.proto"
+      ],
+      "enumType": [
+        {
+          "name": "Status",
+          "value": [
+            { "name": "STATUS_UNSPECIFIED", "number": 0 },
+            { "name": "STATUS_OK", "number": 1 },
+            { "name": "STATUS_FAIL", "number": 2 }
+          ]
+        }
+      ],
+      "messageType": [
+        {
+          "name": "Payload",
+          "field": [
+            { "name": "i64_val", "number": 1, "label": "LABEL_OPTIONAL", "type": "TYPE_INT64", "jsonName": "i64Val" },
+            { "name": "u64_val", "number": 2, "label": "LABEL_OPTIONAL", "type": "TYPE_UINT64", "jsonName": "u64Val" },
+            { "name": "dbl_val", "number": 3, "label": "LABEL_OPTIONAL", "type": "TYPE_DOUBLE", "jsonName": "dblVal" },
+            { "name": "flag", "number": 4, "label": "LABEL_OPTIONAL", "type": "TYPE_BOOL", "jsonName": "flag" },
+            { "name": "raw", "number": 5, "label": "LABEL_OPTIONAL", "type": "TYPE_BYTES", "jsonName": "raw" },
+            { "name": "status", "number": 6, "label": "LABEL_OPTIONAL", "type": "TYPE_ENUM", "typeName": ".parity.v1.Status", "jsonName": "status" },
+            { "name": "nested", "number": 7, "label": "LABEL_OPTIONAL", "type": "TYPE_MESSAGE", "typeName": ".parity.v1.Payload.Nested", "jsonName": "nested" },
+            { "name": "tags", "number": 8, "label": "LABEL_REPEATED", "type": "TYPE_STRING", "jsonName": "tags" },
+            { "name": "attrs", "number": 9, "label": "LABEL_REPEATED", "type": "TYPE_MESSAGE", "typeName": ".parity.v1.Payload.AttrsEntry", "jsonName": "attrs" },
+            { "name": "text", "number": 10, "label": "LABEL_OPTIONAL", "type": "TYPE_STRING", "oneofIndex": 0, "jsonName": "text" },
+            { "name": "count", "number": 11, "label": "LABEL_OPTIONAL", "type": "TYPE_INT32", "oneofIndex": 0, "jsonName": "count" },
+            { "name": "ts", "number": 12, "label": "LABEL_OPTIONAL", "type": "TYPE_MESSAGE", "typeName": ".google.protobuf.Timestamp", "jsonName": "ts" },
+            { "name": "detail", "number": 13, "label": "LABEL_OPTIONAL", "type": "TYPE_MESSAGE", "typeName": ".google.protobuf.Any", "jsonName": "detail" }
+          ],
+          "nestedType": [
+            {
+              "name": "Nested",
+              "field": [
+                { "name": "label", "number": 1, "label": "LABEL_OPTIONAL", "type": "TYPE_STRING", "jsonName": "label" },
+                { "name": "code", "number": 2, "label": "LABEL_OPTIONAL", "type": "TYPE_INT32", "jsonName": "code" }
+              ]
+            },
+            {
+              "name": "AttrsEntry",
+              "options": { "mapEntry": true },
+              "field": [
+                { "name": "key", "number": 1, "label": "LABEL_OPTIONAL", "type": "TYPE_STRING", "jsonName": "key" },
+                { "name": "value", "number": 2, "label": "LABEL_OPTIONAL", "type": "TYPE_INT32", "jsonName": "value" }
+              ]
+            }
+          ],
+          "oneofDecl": [
+            { "name": "choice" }
+          ]
+        },
+        {
+          "name": "Note",
+          "field": [
+            { "name": "seq", "number": 1, "label": "LABEL_OPTIONAL", "type": "TYPE_INT32", "jsonName": "seq" },
+            { "name": "text", "number": 2, "label": "LABEL_OPTIONAL", "type": "TYPE_STRING", "jsonName": "text" }
+          ]
+        }
+      ],
+      "service": [
+        {
+          "name": "EchoService",
+          "method": [
+            { "name": "Echo", "inputType": ".parity.v1.Payload", "outputType": ".parity.v1.Payload" },
+            { "name": "Stream", "inputType": ".parity.v1.Note", "outputType": ".parity.v1.Note", "serverStreaming": true },
+            { "name": "Bidi", "inputType": ".parity.v1.Note", "outputType": ".parity.v1.Note", "clientStreaming": true, "serverStreaming": true }
+          ]
+        },
+        {
+          "name": "MixedService",
+          "method": [
+            { "name": "Ping", "inputType": ".parity.v1.Note", "outputType": ".parity.v1.Note" },
+            { "name": "Upload", "inputType": ".parity.v1.Note", "outputType": ".parity.v1.Note", "clientStreaming": true }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "parity/v1/extra.proto",
+      "package": "parity.v1",
+      "syntax": "proto3",
+      "messageType": [
+        {
+          "name": "Extra",
+          "field": [
+            { "name": "tag", "number": 1, "label": "LABEL_OPTIONAL", "type": "TYPE_STRING", "jsonName": "tag" },
+            { "name": "rank", "number": 2, "label": "LABEL_OPTIONAL", "type": "TYPE_INT32", "jsonName": "rank" }
+          ]
+        }
+      ]
+    }
+  ]
+}

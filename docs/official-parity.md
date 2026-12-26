@@ -383,6 +383,7 @@ fn try_stream_stream<…>(&self, method, input: impl Stream<Item = Result<Req, R
 | Clearing subscriptions | `subscriptions()` keeps the old entries | Emptied |
 | Remove still pending when the channel reopens | Forgotten; the subscription comes back | Applied |
 | Adds still pending when the channel opens | A second `FEED_SETUP` for their fields | One `FEED_SETUP` |
+| `Any` of a type from the service's own files | Needs a `registry` | Decoded without one |
 | Effects of a nested listener call | Run inside the call | Run after the current effects |
 | Dropping every handle | Client and services keep running | Service closes, client disconnects |
 | Unset numeric config | `NaN` | `None` |

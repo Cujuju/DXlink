@@ -7,6 +7,7 @@ import {
   DxLinkRpcService,
 } from '@dxfeed/dxlink-api';
 import { Subject } from 'rxjs';
+import { decodeProtobufPayload, startProtobufCall } from './protobuf.mjs';
 
 function serializeError(err) {
   if (err && typeof err === 'object') {
@@ -201,7 +202,17 @@ export class ClientDriver {
         });
         return;
       }
-      case 'rpcInput': return refObj().input.next(op.payload);
+      case 'protobufCall': {
+        const entry = startProtobufCall(this.client, op, this.events);
+        if (entry) this.refs.set(op.ref, entry);
+        return;
+      }
+      case 'rpcInput': {
+        const entry = refObj();
+        const payload =
+          entry.kind === 'protobuf' ? decodeProtobufPayload(entry.inputDesc, op.payload) : op.payload;
+        return entry.input.next(payload);
+      }
       case 'rpcInputEnd': return refObj().input.complete();
       case 'rpcInputError': return refObj().input.error(new Error(op.message ?? 'input error'));
       case 'rpcCancel': return refObj().subscription.unsubscribe();

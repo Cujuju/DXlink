@@ -1,0 +1,29 @@
+{
+  "name": "protobuf-unknown-strict",
+  "description": "With ignoreUnknown false, unknown JSON fields and unknown enum names fail decoding",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "protobufCall", "ref": "p1", "service": "parity.v1.EchoService", "method": "Echo", "style": "unary", "request": {}, "options": { "ignoreUnknown": false } } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "parity.v1.EchoService" } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "parity.v1.EchoService" } },
+    { "expect": { "type": "CHANNEL_DATA", "channel": 1 } },
+    { "send": { "type": "CHANNEL_DATA", "channel": 1, "payload": { "unknownField": 123 } } },
+    { "expect": { "type": "CHANNEL_CANCEL", "channel": 1 } },
+    { "settle": 60 },
+    { "client": { "op": "protobufCall", "ref": "p2", "service": "parity.v1.EchoService", "method": "Echo", "style": "unary", "request": {}, "options": { "ignoreUnknown": false } } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 3, "service": "parity.v1.EchoService" } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 3, "service": "parity.v1.EchoService" } },
+    { "expect": { "type": "CHANNEL_DATA", "channel": 3 } },
+    { "send": { "type": "CHANNEL_DATA", "channel": 3, "payload": { "status": "STATUS_FUTURE" } } },
+    { "expect": { "type": "CHANNEL_CANCEL", "channel": 3 } },
+    { "settle": 60 },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}
