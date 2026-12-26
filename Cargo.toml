@@ -51,6 +51,8 @@ path = "tests/integration/mod.rs"
 
 [workspace]
 members = [
+    "dxlink-build",
+    "dxlink-build-tests",
     "examples/miscellaneous",
 ]
 

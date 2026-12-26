@@ -1,0 +1,24 @@
+[package]
+name = "dxlink-build-tests"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[dependencies]
+dxlink = { path = "..", features = ["protobuf"] }
+prost = "0.14"
+prost-reflect = { version = "0.16", features = ["derive"] }
+
+[build-dependencies]
+dxlink-build = { path = "../dxlink-build" }
+prost = "0.14"
+prost-build = "0.14"
+prost-reflect-build = "0.16"
+prost-types = "0.14"
+
+[dev-dependencies]
+futures-util = "0.3"
+serde_json = "1.0"
+tokio = { version = "1.53", features = ["macros", "net", "rt-multi-thread", "time"] }
+tokio-tungstenite = "0.30"

@@ -12,7 +12,8 @@ use std::fmt;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
-use futures_util::Stream;
+/// Stream trait accepted by the bidirectional-streaming calls.
+pub use futures_util::Stream;
 use prost_reflect::{DescriptorError, DescriptorPool, SerializeOptions};
 use serde_json::Value;
 
