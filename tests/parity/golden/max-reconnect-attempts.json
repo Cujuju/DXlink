@@ -1,0 +1,91 @@
+{
+  "client": [
+    {
+      "event": "connectionState",
+      "prev": "NOT_CONNECTED",
+      "state": "CONNECTING"
+    },
+    {
+      "error": {
+        "closeCode": 1006,
+        "message": "Connection error (code 1006)",
+        "type": "CONNECT_FAILED"
+      },
+      "event": "clientError"
+    },
+    {
+      "error": {
+        "closeCode": 1006,
+        "message": "Connection error (code 1006)",
+        "type": "CONNECT_FAILED"
+      },
+      "event": "clientError"
+    },
+    {
+      "error": {
+        "closeCode": 1006,
+        "message": "Connection error (code 1006)",
+        "type": "CONNECT_FAILED"
+      },
+      "event": "clientError"
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTING",
+      "state": "NOT_CONNECTED"
+    },
+    {
+      "event": "authState",
+      "prev": "UNAUTHORIZED",
+      "state": "UNAUTHORIZED"
+    },
+    {
+      "error": {
+        "closeCode": 1006,
+        "final": true,
+        "message": "Max reconnect attempts reached. Last error: Connection error (code 1006)",
+        "type": "CONNECT_FAILED"
+      },
+      "event": "clientError"
+    },
+    {
+      "authState": "UNAUTHORIZED",
+      "channels": {},
+      "connectionDetails": {
+        "clientVersion": "<version>",
+        "protocolVersion": "0.1"
+      },
+      "connectionState": "NOT_CONNECTED",
+      "event": "state"
+    }
+  ],
+  "frames": [
+    [
+      {
+        "acceptKeepaliveTimeout": 60,
+        "channel": 0,
+        "keepaliveTimeout": 60,
+        "type": "SETUP",
+        "version": "<version>"
+      }
+    ],
+    [
+      {
+        "acceptKeepaliveTimeout": 60,
+        "channel": 0,
+        "keepaliveTimeout": 60,
+        "type": "SETUP",
+        "version": "<version>"
+      }
+    ],
+    [
+      {
+        "acceptKeepaliveTimeout": 60,
+        "channel": 0,
+        "keepaliveTimeout": 60,
+        "type": "SETUP",
+        "version": "<version>"
+      }
+    ]
+  ]
+}

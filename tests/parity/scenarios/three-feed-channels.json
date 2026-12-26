@@ -1,0 +1,28 @@
+{
+  "name": "three-feed-channels",
+  "description": "Open three feed channels with deterministic ids 1, 3, 5",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "openFeed", "ref": "f1", "contract": "AUTO", "options": { "batchSubscriptionsTime": 20 } } },
+    { "client": { "op": "openFeed", "ref": "f2", "contract": "TICKER", "options": { "space": "sp1", "batchSubscriptionsTime": 20 } } },
+    { "client": { "op": "openFeed", "ref": "f3", "contract": "STREAM", "options": { "feed": "fd1", "batchSubscriptionsTime": 20 } } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "FEED", "parameters": { "contract": "AUTO" } } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 3, "service": "FEED", "parameters": { "contract": "TICKER", "space": "sp1" } } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 5, "service": "FEED", "parameters": { "contract": "STREAM", "feed": "fd1" } } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "FEED", "parameters": { "contract": "AUTO" } } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 3, "service": "FEED", "parameters": { "contract": "TICKER" } } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 5, "service": "FEED", "parameters": { "contract": "STREAM" } } },
+    { "settle": 60 },
+    { "client": { "op": "state" } },
+    { "client": { "op": "feedClose", "ref": "f2" } },
+    { "expect": { "type": "CHANNEL_CANCEL", "channel": 3 } },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}

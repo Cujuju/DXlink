@@ -1,0 +1,22 @@
+{
+  "name": "protobuf-server-error",
+  "description": "Server sends ERROR on protobuf RPC channel; output emits channel error and ends",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "protobufCall", "ref": "p1", "service": "parity.v1.EchoService", "method": "Echo", "style": "unary", "request": { "flag": true } } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "parity.v1.EchoService", "parameters": { "methodName": "Echo" } } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "parity.v1.EchoService" } },
+    { "expect": { "type": "CHANNEL_DATA", "channel": 1, "payload": { "flag": true } } },
+    { "send": { "type": "ERROR", "channel": 1, "error": "BAD_ACTION", "message": "Rejected" } },
+    { "send": { "type": "CHANNEL_CLOSED", "channel": 1 } },
+    { "settle": 60 },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}

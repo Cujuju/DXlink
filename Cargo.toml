@@ -1,13 +1,13 @@
 [package]
 name = "dxlink"
-version = "0.3.3"
+version = "0.4.0"
 edition = "2024"
 # Measured, not guessed: 1.87 rejects the let-chains this crate uses.
 # Raising this is a compatibility break for consumers and belongs in release notes.
 rust-version = "1.88"
 license = "MIT"
 description = "Rust client for the DXLink WebSocket protocol: real-time market data from tastytrade/dxFeed"
-repository = "https://github.com/joaquinbejar/DXlink"
+repository = "https://github.com/Cujuju/DXlink"
 
 include = [
     "benches/**/*",
@@ -17,6 +17,8 @@ include = [
     "LICENSE",
     "examples/**/*.rs",
     "tests/**/*.rs",
+    "tests/parity/scenarios/*.json",
+    "tests/parity/golden/*.json",
     "Makefile",
     "rust-toolchain.toml",
     "Draws/**/*.png",
@@ -24,17 +26,23 @@ include = [
     "Docker/**/*.yml",
 ]
 
+[features]
+default = []
+protobuf = ["dep:prost", "dep:prost-reflect"]
+
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tokio-tungstenite = { version = "0.30", features = ["native-tls"] }
-tokio = { version = "1.53", features = ["full"] }
+tokio = { version = "1.53", features = ["macros", "rt", "sync", "time"] }
 futures-util = "0.3"
 tracing = "0.1"
+prost = { version = "0.14", optional = true }
+prost-reflect = { version = "0.16", features = ["serde"], optional = true }
 
 [dev-dependencies]
-# test-util drives virtual time so the keepalive test does not spend 20 real seconds.
-tokio = { version = "1.53", features = ["full", "test-util"] }
+# test-util drives virtual time so unit tests do not spend real seconds waiting on timers.
+tokio = { version = "1.53", features = ["macros", "net", "rt-multi-thread", "sync", "test-util", "time"] }
 tracing-subscriber = { version = "0.3", features = ["fmt", "env-filter"] }
 
 [[test]]
@@ -43,8 +51,7 @@ path = "tests/integration/mod.rs"
 
 [workspace]
 members = [
+    "dxlink-build",
+    "dxlink-build-tests",
     "examples/miscellaneous",
 ]
-
-[workspace.dependencies]
-dxlink = { path = "." }

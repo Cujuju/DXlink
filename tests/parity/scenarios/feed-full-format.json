@@ -1,0 +1,23 @@
+{
+  "name": "feed-full-format",
+  "description": "FULL format FEED_DATA delivers event objects directly",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "openFeed", "ref": "f1", "contract": "AUTO", "options": { "batchSubscriptionsTime": 20 } } },
+    { "client": { "op": "feedConfigure", "ref": "f1", "config": { "acceptDataFormat": "FULL" } } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "FEED" } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "FEED" } },
+    { "expect": { "type": "FEED_SETUP", "channel": 1, "acceptDataFormat": "FULL" } },
+    { "send": { "type": "FEED_CONFIG", "channel": 1, "aggregationPeriod": 0, "dataFormat": "FULL" } },
+    { "send": { "type": "FEED_DATA", "channel": 1, "data": [{ "eventType": "Quote", "eventSymbol": "AAPL", "bidPrice": 150.1, "askPrice": 150.2 }, { "eventType": "Trade", "eventSymbol": "AAPL", "price": 150.15, "size": 100 }] } },
+    { "settle": 60 },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}

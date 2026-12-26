@@ -1,0 +1,24 @@
+{
+  "name": "feed-config-after-subscribing",
+  "description": "FEED_CONFIG arriving after subscribing updates config and enables COMPACT decoding",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "openFeed", "ref": "f1", "contract": "AUTO", "options": { "batchSubscriptionsTime": 20 } } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "FEED" } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "FEED" } },
+    { "settle": 60 },
+    { "client": { "op": "feedAdd", "ref": "f1", "subscriptions": [{ "type": "Trade", "symbol": "AAPL" }] } },
+    { "expect": { "type": "FEED_SUBSCRIPTION", "channel": 1, "add": [{ "type": "Trade", "symbol": "AAPL" }] } },
+    { "send": { "type": "FEED_CONFIG", "channel": 1, "dataFormat": "COMPACT", "eventFields": { "Trade": ["eventSymbol", "price"] } } },
+    { "send": { "type": "FEED_DATA", "channel": 1, "data": ["Trade", ["AAPL", 180.25]] } },
+    { "settle": 60 },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}

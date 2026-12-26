@@ -1,13 +1,6 @@
-/******************************************************************************
-   Author: Joaquín Béjar García
-   Email: jb@taunais.com
-   Date: 7/3/25
-******************************************************************************/
-mod fixture;
+//! End-to-end integration tests for the 0.4 DXLink public API over localhost WebSockets.
 
-mod dxlink_backpressure;
-mod dxlink_extra;
-mod dxlink_flow;
 mod dxlink_real;
-mod dxlink_reconnect;
-mod dxlink_test;
+mod lifecycle;
+mod mock_server;
+mod session;

@@ -1,0 +1,21 @@
+{
+  "name": "server-closes-channel",
+  "description": "Server sends CHANNEL_CLOSED; channel transitions to CLOSED without CHANNEL_CANCEL",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "openChannel", "ref": "ch1", "service": "SVC", "parameters": {} } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "SVC" } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "SVC" } },
+    { "send": { "type": "CHANNEL_CLOSED", "channel": 1 } },
+    { "idle": 50 },
+    { "client": { "op": "state" } },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}

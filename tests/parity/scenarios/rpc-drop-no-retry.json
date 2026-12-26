@@ -1,0 +1,26 @@
+{
+  "name": "rpc-drop-no-retry",
+  "description": "Connection drop during RPC without retry ends the RPC with the connection error",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "rpcCall", "ref": "r1", "service": "Math", "style": "unary", "method": "Slow", "request": { "id": 1 }, "retry": false } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "Math" } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "Math" } },
+    { "expect": { "type": "CHANNEL_DATA", "channel": 1, "payload": { "id": 1 } } },
+    { "terminate": true },
+    { "expectClosed": true },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "idle": 50 },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}

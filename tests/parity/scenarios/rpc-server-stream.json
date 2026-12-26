@@ -1,0 +1,23 @@
+{
+  "name": "rpc-server-stream",
+  "description": "Server-streaming RPC receives multiple items until CHANNEL_CLOSED",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "rpcCall", "ref": "r1", "service": "Ticks", "style": "serverStream", "method": "Watch", "request": { "symbol": "AAPL" } } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "Ticks", "parameters": { "methodName": "Watch" } } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "Ticks" } },
+    { "expect": { "type": "CHANNEL_DATA", "channel": 1, "payload": { "symbol": "AAPL" } } },
+    { "send": { "type": "CHANNEL_DATA", "channel": 1, "payload": { "n": 1 } } },
+    { "send": { "type": "CHANNEL_DATA", "channel": 1, "payload": { "n": 2 } } },
+    { "send": { "type": "CHANNEL_CLOSED", "channel": 1 } },
+    { "settle": 60 },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}

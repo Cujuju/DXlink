@@ -1,0 +1,32 @@
+{
+  "name": "feed-integers-above-2-53",
+  "description": "FEED_DATA containing an integer above 2^53 (9007199254740993)",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "openFeed", "ref": "f1", "contract": "AUTO", "options": { "batchSubscriptionsTime": 20 } } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "FEED" } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "FEED" } },
+    { "sendRaw": "{\"type\":\"FEED_DATA\",\"channel\":1,\"data\":[{\"eventType\":\"TimeAndSale\",\"eventSymbol\":\"AAPL\",\"index\":9007199254740993}]}" },
+    { "settle": 60 },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ],
+  "differences": {
+    "reason": "JavaScript JSON.parse rounds integers above 2^53 (9007199254740993 -> 9007199254740992); Rust preserves full 64-bit integer precision.",
+    "client": [
+      { "event": "connectionState", "prev": "NOT_CONNECTED", "state": "CONNECTING" },
+      { "event": "connectionState", "prev": "CONNECTING", "state": "CONNECTED" },
+      { "event": "authState", "prev": "UNAUTHORIZED", "state": "AUTHORIZED" },
+      { "event": "channelState", "prev": "REQUESTED", "ref": "f1", "state": "OPENED" },
+      { "event": "feedEvents", "events": [{ "eventSymbol": "AAPL", "eventType": "TimeAndSale", "index": 9007199254740993 }], "ref": "f1" },
+      { "event": "connectionState", "prev": "CONNECTED", "state": "NOT_CONNECTED" },
+      { "event": "authState", "prev": "AUTHORIZED", "state": "UNAUTHORIZED" }
+    ]
+  }
+}

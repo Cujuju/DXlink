@@ -1,0 +1,31 @@
+{
+  "name": "disconnect-reconnect-open-channels",
+  "description": "Disconnect keeps open channels and re-requests them on next connect",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "openChannel", "ref": "ch1", "service": "SVC", "parameters": { "k": "v" } } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "SVC" } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "SVC" } },
+    { "settle": 60 },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true },
+    { "client": { "op": "state" } },
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "SVC" } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "SVC" } },
+    { "settle": 60 },
+    { "client": { "op": "state" } },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}

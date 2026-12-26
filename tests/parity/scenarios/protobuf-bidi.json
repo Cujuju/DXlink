@@ -1,0 +1,29 @@
+{
+  "name": "protobuf-bidi",
+  "description": "Bidirectional protobuf RPC streams inputs and outputs; input end sends nothing",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "protobufCall", "ref": "p1", "service": "parity.v1.EchoService", "method": "Bidi", "style": "bidi" } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "parity.v1.EchoService", "parameters": { "methodName": "Bidi" } } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "parity.v1.EchoService" } },
+    { "settle": 60 },
+    { "client": { "op": "rpcInput", "ref": "p1", "payload": { "seq": 1, "text": "hi" } } },
+    { "expect": { "type": "CHANNEL_DATA", "channel": 1, "payload": { "seq": 1, "text": "hi" } } },
+    { "send": { "type": "CHANNEL_DATA", "channel": 1, "payload": { "seq": 1, "text": "hello" } } },
+    { "client": { "op": "rpcInput", "ref": "p1", "payload": { "seq": 2, "text": "bye" } } },
+    { "expect": { "type": "CHANNEL_DATA", "channel": 1, "payload": { "seq": 2, "text": "bye" } } },
+    { "client": { "op": "rpcInputEnd", "ref": "p1" } },
+    { "idle": 50 },
+    { "send": { "type": "CHANNEL_DATA", "channel": 1, "payload": { "seq": 2, "text": "later" } } },
+    { "send": { "type": "CHANNEL_CLOSED", "channel": 1 } },
+    { "settle": 60 },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}

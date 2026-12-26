@@ -1,0 +1,53 @@
+{
+  "client": [
+    {
+      "event": "connectionState",
+      "prev": "NOT_CONNECTED",
+      "state": "CONNECTING"
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTING",
+      "state": "CONNECTED"
+    },
+    {
+      "event": "authState",
+      "prev": "UNAUTHORIZED",
+      "state": "AUTHORIZED"
+    },
+    {
+      "authState": "AUTHORIZED",
+      "channels": {},
+      "connectionDetails": {
+        "clientKeepaliveTimeout": 60,
+        "clientVersion": "<version>",
+        "protocolVersion": "0.1",
+        "serverKeepaliveTimeout": 60,
+        "serverVersion": "0.1-srv"
+      },
+      "connectionState": "CONNECTED",
+      "event": "state"
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTED",
+      "state": "NOT_CONNECTED"
+    },
+    {
+      "event": "authState",
+      "prev": "AUTHORIZED",
+      "state": "UNAUTHORIZED"
+    }
+  ],
+  "frames": [
+    [
+      {
+        "acceptKeepaliveTimeout": 60,
+        "channel": 0,
+        "keepaliveTimeout": 60,
+        "type": "SETUP",
+        "version": "<version>"
+      }
+    ]
+  ]
+}

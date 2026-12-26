@@ -1,0 +1,15 @@
+{
+  "name": "unsupported-protocol",
+  "description": "Server sends UNSUPPORTED_PROTOCOL error and closes; client stops connecting",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "ERROR", "channel": 0, "error": "UNSUPPORTED_PROTOCOL", "message": "Protocol 0.1 not supported" } },
+    { "close": { "code": 1000, "reason": "" } },
+    { "expectClosed": true },
+    { "settle": 150 },
+    { "client": { "op": "state" } }
+  ]
+}

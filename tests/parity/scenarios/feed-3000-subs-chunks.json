@@ -1,0 +1,31 @@
+{
+  "name": "feed-3000-subs-chunks",
+  "description": "3,000 subscriptions are split into chunks on initial subscribe and again after reconnect",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "openFeed", "ref": "f1", "contract": "AUTO", "options": { "batchSubscriptionsTime": 20 } } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "FEED" } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "FEED" } },
+    { "settle": 60 },
+    { "client": { "op": "feedAdd", "ref": "f1", "generate": { "type": "Quote", "prefix": "SYM", "count": 3000 } } },
+    { "settle": 150 },
+    { "terminate": true },
+    { "expectClosed": true },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "FEED" } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "FEED" } },
+    { "expect": { "type": "FEED_SUBSCRIPTION", "channel": 1, "reset": true } },
+    { "settle": 150 },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}

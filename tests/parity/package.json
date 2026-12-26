@@ -1,0 +1,15 @@
+{
+  "name": "dxlink-parity",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "record": "node runner.mjs --record",
+    "check": "node runner.mjs --check"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "@dxfeed/dxlink-api": "0.10.0",
+    "rxjs": "7.8.2",
+    "ws": "8.23.4"
+  }
+}

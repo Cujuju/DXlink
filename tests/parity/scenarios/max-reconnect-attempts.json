@@ -1,0 +1,22 @@
+{
+  "name": "max-reconnect-attempts",
+  "description": "Stops connecting with final error after maxReconnectAttempts is exhausted",
+  "config": { "maxReconnectAttempts": 2, "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "terminate": true },
+    { "expectClosed": true },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "terminate": true },
+    { "expectClosed": true },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "terminate": true },
+    { "expectClosed": true },
+    { "settle": 120 },
+    { "client": { "op": "state" } }
+  ]
+}

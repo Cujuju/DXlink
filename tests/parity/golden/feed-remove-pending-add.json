@@ -1,0 +1,69 @@
+{
+  "client": [
+    {
+      "event": "connectionState",
+      "prev": "NOT_CONNECTED",
+      "state": "CONNECTING"
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTING",
+      "state": "CONNECTED"
+    },
+    {
+      "event": "authState",
+      "prev": "UNAUTHORIZED",
+      "state": "AUTHORIZED"
+    },
+    {
+      "event": "channelState",
+      "prev": "REQUESTED",
+      "ref": "f1",
+      "state": "OPENED"
+    },
+    {
+      "event": "feedSubscriptions",
+      "ref": "f1",
+      "subscriptions": []
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTED",
+      "state": "NOT_CONNECTED"
+    },
+    {
+      "event": "authState",
+      "prev": "AUTHORIZED",
+      "state": "UNAUTHORIZED"
+    }
+  ],
+  "frames": [
+    [
+      {
+        "acceptKeepaliveTimeout": 60,
+        "channel": 0,
+        "keepaliveTimeout": 60,
+        "type": "SETUP",
+        "version": "<version>"
+      },
+      {
+        "channel": 1,
+        "parameters": {
+          "contract": "AUTO"
+        },
+        "service": "FEED",
+        "type": "CHANNEL_REQUEST"
+      },
+      {
+        "channel": 1,
+        "remove": [
+          {
+            "symbol": "AAPL",
+            "type": "Quote"
+          }
+        ],
+        "type": "FEED_SUBSCRIPTION"
+      }
+    ]
+  ]
+}
