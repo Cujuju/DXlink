@@ -368,3 +368,24 @@ fn accessors_return_none_until_set_and_return_stored_subscription() {
     ));
     assert!(chart.indicators().unwrap().contains_key("sma"));
 }
+
+#[test]
+fn data_received_before_a_server_close_is_delivered_when_dispatch_is_busy() {
+    let (_client, chart, ch) = open_chart();
+    ch.set_state(ChannelState::Opened);
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let (configs, updates, states) = (Arc::clone(&log), Arc::clone(&log), Arc::clone(&log));
+    chart.add_config_change_listener(Box::new(move |_| configs.lock().unwrap().push("config")));
+    chart.add_update_listener(Box::new(move |_| updates.lock().unwrap().push("update")));
+    chart.add_state_change_listener(Box::new(move |_, _| states.lock().unwrap().push("state")));
+
+    let server = Arc::clone(&ch);
+    ch.on_next_send(Box::new(move || {
+        server.push_message(msg("INDICHART_CONFIG", json!({ "aggregationPeriod": 1 })));
+        server.push_message(msg("INDICHART_UPDATE", json!({ "candles": [] })));
+        server.set_state(ChannelState::Closed);
+    }));
+    chart.setup(IndiChartAcceptConfig::default());
+
+    assert_eq!(*log.lock().unwrap(), ["config", "update", "state"]);
+}

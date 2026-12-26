@@ -330,3 +330,29 @@ fn order_accepts_missing_or_null_price_size_and_integral_float_integers() {
     assert_eq!((guard[0].1[1].price, guard[0].1[1].size), (None, None));
     assert_eq!((guard[0].2[0].price, guard[0].2[0].size), (None, None));
 }
+
+#[test]
+fn data_received_before_a_server_close_is_delivered_when_dispatch_is_busy() {
+    let (_client, dom, ch) = open_default_dom();
+    ch.set_state(ChannelState::Opened);
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let (configs, snapshots, states) = (Arc::clone(&log), Arc::clone(&log), Arc::clone(&log));
+    dom.add_config_change_listener(Box::new(move |_| configs.lock().unwrap().push("config")));
+    dom.add_snapshot_listener(Box::new(move |_, _, _| {
+        snapshots.lock().unwrap().push("snapshot");
+    }));
+    dom.add_state_change_listener(Box::new(move |_, _| states.lock().unwrap().push("state")));
+
+    let server = Arc::clone(&ch);
+    ch.on_next_send(Box::new(move || {
+        server.push_message(msg("DOM_CONFIG", json!({ "depthLimit": 5 })));
+        server.push_message(msg(
+            "DOM_SNAPSHOT",
+            json!({ "time": 1, "bids": [], "asks": [] }),
+        ));
+        server.set_state(ChannelState::Closed);
+    }));
+    dom.configure(DomAcceptConfig::default());
+
+    assert_eq!(*log.lock().unwrap(), ["config", "snapshot", "state"]);
+}

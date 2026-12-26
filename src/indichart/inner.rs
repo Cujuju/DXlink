@@ -126,12 +126,14 @@ impl Inner {
         close_channel: bool,
         effects: &mut Effects,
     ) {
+        if close_channel {
+            s.clear_data_listeners(effects);
+        }
         let prev = s.channel_state;
         if prev == ChannelState::Closed {
             return;
         }
         s.channel_state = ChannelState::Closed;
-        s.clear_data_listeners(effects);
         if close_channel {
             let channel = Arc::clone(&self.channel);
             effects.push(move || channel.close());
@@ -139,9 +141,11 @@ impl Inner {
         self.queue_state_listeners(s, ChannelState::Closed, prev, effects);
         let inner = Arc::clone(self);
         effects.push(move || {
-            inner
-                .dispatcher
-                .transact(|s, effects| s.state_listeners.clear(effects));
+            // After a server close, data received before it has been delivered by now.
+            inner.dispatcher.transact(|s, effects| {
+                s.clear_data_listeners(effects);
+                s.state_listeners.clear(effects);
+            });
         });
     }
 
