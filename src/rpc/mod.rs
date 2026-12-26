@@ -233,7 +233,7 @@ impl<Res> RpcStream<Res> {
     }
 
     /// Closes the underlying channel and fuses the stream.
-    #[allow(dead_code)] // Used by the protobuf slice.
+    #[cfg(feature = "protobuf")]
     pub(crate) fn close(&mut self) {
         self.inner.close();
     }
