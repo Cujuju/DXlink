@@ -258,7 +258,8 @@ fn three_thousand_subscriptions_chunk_within_limit_with_complete_union() {
         let mut chunk_bytes = 0usize;
         let mut last_entry_bytes = 0usize;
         for entry in adds {
-            let sz = serde_json::to_string(entry).expect("ser").len() + 1;
+            // The estimate for an entry without `fromTime` is one less than its JSON length.
+            let sz = serde_json::to_string(entry).expect("ser").len() - 1;
             chunk_bytes += sz;
             last_entry_bytes = sz;
 
@@ -280,4 +281,47 @@ fn three_thousand_subscriptions_chunk_within_limit_with_complete_union() {
 
     assert_eq!(seen_symbols.len(), count);
     assert_eq!(feed.subscriptions().len(), count);
+}
+
+#[test]
+fn subscriptions_keep_the_order_they_were_added_in() {
+    let (_client, feed, channel, sched) = setup_feed(FeedContract::Auto, FeedOptions::default());
+    channel.set_state(ChannelState::Opened);
+    let sub = |symbol: &str, from_time| FeedSubscription {
+        event_type: "Candle".to_owned(),
+        symbol: symbol.to_owned(),
+        from_time,
+        source: None,
+    };
+    feed.add_subscriptions([sub("Z", None), sub("A", None), sub("M", None)]);
+    sched.advance(DEFAULT_BATCH);
+    // Replacing keeps the position; removing and adding again moves to the end.
+    feed.add_subscriptions([sub("Z", Some(1))]);
+    feed.remove_subscriptions([sub("A", None)]);
+    feed.add_subscriptions([sub("A", None)]);
+    sched.advance(DEFAULT_BATCH);
+
+    assert_eq!(
+        feed.subscriptions(),
+        [sub("Z", Some(1)), sub("M", None), sub("A", None)]
+    );
+}
+
+#[test]
+fn remove_pending_when_the_channel_reopens_is_applied() {
+    let (_client, feed, channel, sched) = setup_feed(FeedContract::Auto, FeedOptions::default());
+    channel.set_state(ChannelState::Opened);
+    let quote = |symbol: &str| FeedSubscription {
+        event_type: "Quote".to_owned(),
+        symbol: symbol.to_owned(),
+        from_time: None,
+        source: None,
+    };
+    feed.add_subscriptions([quote("A"), quote("B")]);
+    sched.advance(DEFAULT_BATCH);
+    channel.set_state(ChannelState::Requested);
+    feed.remove_subscriptions([quote("A")]);
+    channel.set_state(ChannelState::Opened);
+
+    assert_eq!(feed.subscriptions(), [quote("B")]);
 }

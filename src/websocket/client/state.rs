@@ -19,8 +19,7 @@ pub(crate) const PROTOCOL_VERSION: &str = "0.1";
 pub(crate) const CLIENT_VERSION: &str = concat!("0.1-dxlink-rs/", env!("CARGO_PKG_VERSION"));
 pub(crate) const MIN_DEAD_PEER_CHECK_DELAY: Duration = Duration::from_millis(200);
 
-pub(crate) const TIMER_SETUP: &str = "setup";
-pub(crate) const TIMER_AUTH_STATE: &str = "auth_state";
+pub(crate) const TIMER_HANDSHAKE: &str = "handshake";
 pub(crate) const TIMER_KEEPALIVE: &str = "keepalive";
 pub(crate) const TIMER_DEAD_PEER: &str = "dead_peer";
 pub(crate) const TIMER_RECONNECT: &str = "reconnect";

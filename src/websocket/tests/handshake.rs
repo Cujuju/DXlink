@@ -229,3 +229,29 @@ fn connect_same_url_is_noop_and_default_config_matches_contract() {
     assert_eq!(h.connector_count(), 1);
     assert_eq!(h.connector().starts(), 1);
 }
+
+#[test]
+fn handshake_timeout_names_the_first_missing_message() {
+    let cases = [
+        (None, "No setup message received for 5s from server"),
+        (
+            Some(auth_state_msg("UNAUTHORIZED")),
+            "No setup message received for 5s from server",
+        ),
+        (
+            Some(setup_msg("0.1-server", None)),
+            "No auth state message received for 5s from server",
+        ),
+    ];
+    for (reply, expected) in cases {
+        let h = Harness::with_config(|cfg| cfg.action_timeout = Duration::from_secs(5));
+        h.client.connect("wss://test/dxlink");
+        h.connector().fire_open();
+        if let Some(message) = reply {
+            h.connector().fire_message(message);
+        }
+        h.scheduler.advance(Duration::from_secs(5));
+        let errors: Vec<String> = h.take_errors().into_iter().map(|e| e.message).collect();
+        assert_eq!(errors, [expected]);
+    }
+}

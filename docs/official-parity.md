@@ -187,16 +187,17 @@ build a connector and start it. A connector that refuses to start stops the clie
 
 **Transport open.** Send `SETUP` (`version` = `0.1-dxlink-rs/<crate version>`, both timeouts in
 seconds). If a token is set, become `Authorizing` and send `AUTH` at once, without waiting for the
-server's SETUP. Start two `action_timeout` timers, for SETUP and for AUTH_STATE. If one fires: send
-`ERROR`/`TIMEOUT` on channel 0, publish a `Timeout` error, reconnect.
+server's SETUP. Start one `action_timeout` timer for the handshake. If SETUP or AUTH_STATE is still
+missing when it fires: send `ERROR`/`TIMEOUT` on channel 0, publish a `Timeout` error that names the
+missing message (SETUP first), reconnect.
 
-**SETUP received.** Cancel its timer. Store `server_version`, `client_keepalive_timeout` (own
+**SETUP received.** Store `server_version`, `client_keepalive_timeout` (own
 config) and `server_keepalive_timeout`. With no token set, become `Connected`. Start the dead-peer
 check with the *server's* `keepaliveTimeout` (60 s if absent). When nothing was received for that
 long: send `ERROR`/`TIMEOUT`, publish a `Timeout` error, reconnect. Otherwise check again after the
 remaining time, at least 200 ms.
 
-**AUTH_STATE received.** Cancel its timer. The first one on a connection is informational. A later
+**AUTH_STATE received.** The handshake timer is cancelled once both have arrived. The first one on a connection is informational. A later
 `UNAUTHORIZED` forgets the token and records a terminal `Unauthorized` error, keeping the reason of
 an earlier ERROR if there was one. `AUTHORIZED` marks the connection established, resets the attempt
 count and the recorded errors, becomes `Connected`, and requests every channel that is not closed,
@@ -265,15 +266,17 @@ DXLinkFeed::new(client: &dyn DXLinkClient, contract, options) // Clone handle
 - **Config.** FEED_CONFIG can arrive at any time. Absent members keep their previous value and
   `eventFields` merge by event type. Listeners get the merged config.
 - **Setup.** On every `Opened`, send `FEED_SETUP` with the accepted values that are set, and the
-  accepted fields of the event types subscribed so far; send nothing if all are unset. When a chunk
-  subscribes a new event type that has accepted fields, send a `FEED_SETUP` before the chunk.
-  `configure()` on an open channel sends one if fields apply, or the period or format differs from
-  the current config.
+  accepted fields of the event types subscribed so far; send nothing if all are unset.
+  `configure()` on an open channel, and a chunk that subscribes a new event type, send one first if
+  accepted fields apply to those types, or the accepted period or format differs from the current
+  config. It always carries every accepted value that is set.
 - **Subscriptions.** Keyed by type, source and symbol. Changes are batched for
   `batch_subscriptions_time`, then sent as `FEED_SUBSCRIPTION` frames: removes first, then adds,
-  split when the approximate size reaches the chunk limit. Removing a pending add drops it and
-  still sends the remove. `clear_subscriptions()` drops pending changes and sends `reset: true` on
-  the next frame, on its own if nothing else is pending. It also empties `subscriptions()`.
+  each in the order they were made, split when the approximate size reaches the chunk limit.
+  An entry counts as 22 bytes plus its type, symbol and `#source`, plus 13 with `fromTime`; `reset`
+  counts 13.
+  Removing a pending add drops it and still sends the remove. `clear_subscriptions()` drops
+  pending changes and sends `reset: true` on the next frame, on its own if nothing else is pending. It also empties `subscriptions()`.
 - **Reopen.** On `Opened`, resend all subscriptions at once with `reset: true` on the first frame.
   On `Requested`, cancel the pending batch and keep its changes.
 - **Ticker** sends only type and symbol; extra members are dropped with a warning.
@@ -378,6 +381,8 @@ fn try_stream_stream<…>(&self, method, input: impl Stream<Item = Result<Req, R
 | Bad pair in a COMPACT message | Whole message is dropped | That pair is dropped |
 | Integers above 2^53 | Rounded | Exact |
 | Clearing subscriptions | `subscriptions()` keeps the old entries | Emptied |
+| Remove still pending when the channel reopens | Forgotten; the subscription comes back | Applied |
+| Adds still pending when the channel opens | A second `FEED_SETUP` for their fields | One `FEED_SETUP` |
 | Effects of a nested listener call | Run inside the call | Run after the current effects |
 | Dropping every handle | Client and services keep running | Service closes, client disconnects |
 | Unset numeric config | `NaN` | `None` |

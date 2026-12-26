@@ -6,6 +6,7 @@ pub mod events;
 mod service;
 mod state;
 mod stream;
+mod subscription_map;
 mod subscriptions;
 mod types;
 

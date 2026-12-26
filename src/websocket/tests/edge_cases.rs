@@ -58,7 +58,7 @@ fn disconnect_keeps_token_and_channels_and_does_not_wipe_later_connect_timers() 
             }
         }));
     h2.client.close();
-    assert!(h2.scheduler.has("setup") && h2.scheduler.has("auth_state"));
+    assert!(h2.scheduler.has("handshake"));
 }
 
 #[test]

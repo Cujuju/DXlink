@@ -14,7 +14,7 @@ use super::codec::{
 };
 use super::event::FeedEvent;
 use super::stream::StreamInner;
-use super::subscriptions::SubscriptionKey;
+use super::subscription_map::SubscriptionMap;
 use super::types::{FeedAcceptConfig, FeedConfig, FeedContract, FeedOptions, FeedSubscription};
 
 pub(crate) type StateListenerFn = dyn Fn(ChannelState, ChannelState) + Send + Sync;
@@ -26,9 +26,9 @@ pub(crate) struct FeedState {
     pub(crate) accept_config: FeedAcceptConfig,
     pub(crate) config: FeedConfig,
     pub(crate) compact_schema: CompactSchema,
-    pub(crate) subscriptions: BTreeMap<SubscriptionKey, FeedSubscription>,
-    pub(crate) pending_add: BTreeMap<SubscriptionKey, FeedSubscription>,
-    pub(crate) pending_remove: BTreeMap<SubscriptionKey, FeedSubscription>,
+    pub(crate) subscriptions: SubscriptionMap,
+    pub(crate) pending_add: SubscriptionMap,
+    pub(crate) pending_remove: SubscriptionMap,
     pub(crate) pending_reset: bool,
     pub(crate) known_event_types: BTreeSet<String>,
     pub(crate) batch_scheduled: bool,
@@ -46,9 +46,9 @@ impl FeedState {
             accept_config: FeedAcceptConfig::default(),
             config: FeedConfig::default(),
             compact_schema: BTreeMap::new(),
-            subscriptions: BTreeMap::new(),
-            pending_add: BTreeMap::new(),
-            pending_remove: BTreeMap::new(),
+            subscriptions: SubscriptionMap::default(),
+            pending_add: SubscriptionMap::default(),
+            pending_remove: SubscriptionMap::default(),
             pending_reset: false,
             known_event_types: BTreeSet::new(),
             batch_scheduled: false,
@@ -88,23 +88,34 @@ impl FeedInner {
             if s.state != ChannelState::Opened {
                 return;
             }
-            let fields_apply = s
-                .accept_config
-                .accept_event_fields
-                .as_ref()
-                .is_some_and(|map| s.known_event_types.iter().any(|t| map.contains_key(t)));
-            let period_differs = s.accept_config.accept_aggregation_period.is_some()
-                && s.accept_config.accept_aggregation_period != s.config.aggregation_period;
-            let format_differs = s.accept_config.accept_data_format.is_some()
-                && s.accept_config.accept_data_format != Some(s.config.data_format);
-
-            if (fields_apply || period_differs || format_differs)
-                && let Some(msg) =
-                    build_feed_setup(&s.accept_config, &s.known_event_types, true, &self.logger)
-            {
-                self.queue_send(msg, effects);
-            }
+            self.send_setup_if_needed(s, &s.known_event_types, effects);
         });
+    }
+
+    /// Sends `FEED_SETUP` when accepted fields exist for `event_types`, or the accepted period or
+    /// format differs from what the server last reported.
+    pub(crate) fn send_setup_if_needed(
+        &self,
+        s: &FeedState,
+        event_types: &BTreeSet<String>,
+        effects: &mut Effects,
+    ) {
+        let accept = &s.accept_config;
+        let fields_apply = accept
+            .accept_event_fields
+            .as_ref()
+            .is_some_and(|map| event_types.iter().any(|t| map.contains_key(t)));
+        let period_differs = accept.accept_aggregation_period.is_some()
+            && accept.accept_aggregation_period != s.config.aggregation_period;
+        let format_differs = accept
+            .accept_data_format
+            .is_some_and(|format| format != s.config.data_format);
+
+        if (fields_apply || period_differs || format_differs)
+            && let Some(msg) = build_feed_setup(accept, event_types, &self.logger)
+        {
+            self.queue_send(msg, effects);
+        }
     }
 
     pub(crate) fn on_channel_state(self: &Arc<Self>, new_state: ChannelState) {
@@ -143,7 +154,7 @@ impl FeedInner {
                 let reset = self.apply_pending_on_open(s);
 
                 if let Some(setup_msg) =
-                    build_feed_setup(&s.accept_config, &s.known_event_types, true, &self.logger)
+                    build_feed_setup(&s.accept_config, &s.known_event_types, &self.logger)
                 {
                     self.queue_send(setup_msg, effects);
                 }

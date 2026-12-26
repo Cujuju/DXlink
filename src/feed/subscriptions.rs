@@ -1,30 +1,13 @@
 //! Subscription tracking and batching for [`super::DXLinkFeed`].
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::{Arc, Weak};
 
 use crate::core::{ChannelState, Effects};
 
-use super::codec::{build_feed_setup, chunk_subscriptions, encode_subscription_chunk};
+use super::codec::{chunk_subscriptions, encode_subscription_chunk};
 use super::state::{FeedInner, FeedState};
 use super::types::{FeedContract, FeedSubscription};
-
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct SubscriptionKey {
-    event_type: String,
-    source: Option<String>,
-    symbol: String,
-}
-
-impl From<&FeedSubscription> for SubscriptionKey {
-    fn from(sub: &FeedSubscription) -> Self {
-        Self {
-            event_type: sub.event_type.clone(),
-            source: sub.source.clone(),
-            symbol: sub.symbol.clone(),
-        }
-    }
-}
 
 impl FeedInner {
     fn normalize_subscription(&self, mut sub: FeedSubscription) -> FeedSubscription {
@@ -91,8 +74,7 @@ impl FeedInner {
                 return;
             }
             for sub in normalized {
-                let key = SubscriptionKey::from(&sub);
-                s.pending_add.insert(key, sub);
+                s.pending_add.insert(sub);
             }
             self.schedule_batch(s, effects);
         });
@@ -114,9 +96,8 @@ impl FeedInner {
                 return;
             }
             for sub in normalized {
-                let key = SubscriptionKey::from(&sub);
-                s.pending_add.remove(&key);
-                s.pending_remove.insert(key, sub);
+                s.pending_add.remove(&sub);
+                s.pending_remove.insert(sub);
             }
             self.schedule_batch(s, effects);
         });
@@ -137,14 +118,11 @@ impl FeedInner {
 
     pub(crate) fn apply_pending_on_open(&self, s: &mut FeedState) -> bool {
         let reset = std::mem::take(&mut s.pending_reset);
-        let removes_map = std::mem::take(&mut s.pending_remove);
-        let adds_map = std::mem::take(&mut s.pending_add);
-
-        for key in removes_map.keys() {
-            s.subscriptions.remove(key);
+        for sub in std::mem::take(&mut s.pending_remove).values() {
+            s.subscriptions.remove(sub);
         }
-        for (key, sub) in adds_map {
-            s.subscriptions.insert(key, sub);
+        for sub in std::mem::take(&mut s.pending_add).into_vec() {
+            s.subscriptions.insert(sub);
         }
         for sub in s.subscriptions.values() {
             s.known_event_types.insert(sub.event_type.clone());
@@ -162,13 +140,14 @@ impl FeedInner {
                 return;
             }
             let reset = std::mem::take(&mut s.pending_reset);
-            let removes_map = std::mem::take(&mut s.pending_remove);
-            let adds_map = std::mem::take(&mut s.pending_add);
-
-            apply_batch_to_active(&mut s.subscriptions, &removes_map, &adds_map);
-
-            let removes: Vec<FeedSubscription> = removes_map.into_values().collect();
-            let adds: Vec<FeedSubscription> = adds_map.into_values().collect();
+            let removes = std::mem::take(&mut s.pending_remove).into_vec();
+            let adds = std::mem::take(&mut s.pending_add).into_vec();
+            for sub in &removes {
+                s.subscriptions.remove(sub);
+            }
+            for sub in &adds {
+                s.subscriptions.insert(sub.clone());
+            }
             let chunks = chunk_subscriptions(
                 reset,
                 removes,
@@ -183,27 +162,11 @@ impl FeedInner {
                         new_types.insert(sub.event_type.clone());
                     }
                 }
-                if !new_types.is_empty()
-                    && let Some(setup_msg) =
-                        build_feed_setup(&s.accept_config, &new_types, false, &self.logger)
-                {
-                    self.queue_send(setup_msg, effects);
+                if !new_types.is_empty() {
+                    self.send_setup_if_needed(s, &new_types, effects);
                 }
                 self.queue_send(encode_subscription_chunk(&chunk), effects);
             }
         });
-    }
-}
-
-fn apply_batch_to_active(
-    active: &mut BTreeMap<SubscriptionKey, FeedSubscription>,
-    removes: &BTreeMap<SubscriptionKey, FeedSubscription>,
-    adds: &BTreeMap<SubscriptionKey, FeedSubscription>,
-) {
-    for key in removes.keys() {
-        active.remove(key);
-    }
-    for (key, sub) in adds {
-        active.insert(key.clone(), sub.clone());
     }
 }

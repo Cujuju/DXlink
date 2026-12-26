@@ -17,8 +17,8 @@ use super::protocol::{
     handle_auth_state, handle_channel_message, handle_channel_zero_error, handle_setup,
 };
 use super::state::{
-    CLIENT_VERSION, ClientState, MIN_DEAD_PEER_CHECK_DELAY, TIMER_AUTH_STATE, TIMER_DEAD_PEER,
-    TIMER_SETUP, set_auth_state,
+    CLIENT_VERSION, ClientState, MIN_DEAD_PEER_CHECK_DELAY, TIMER_DEAD_PEER, TIMER_HANDSHAKE,
+    set_auth_state,
 };
 
 pub(crate) fn bind_connector_listeners(
@@ -77,24 +77,14 @@ fn on_open(weak: &Weak<ClientInner>, epoch: u64) {
             );
         }
 
-        let w_setup = Arc::downgrade(&inner);
+        let weak = Arc::downgrade(&inner);
         schedule_timer(
             effects,
             &inner,
             epoch,
             inner.config.action_timeout,
-            TIMER_SETUP,
-            move || on_setup_timeout(&w_setup, epoch),
-        );
-
-        let w_auth = Arc::downgrade(&inner);
-        schedule_timer(
-            effects,
-            &inner,
-            epoch,
-            inner.config.action_timeout,
-            TIMER_AUTH_STATE,
-            move || on_auth_state_timeout(&w_auth, epoch),
+            TIMER_HANDSHAKE,
+            move || on_handshake_timeout(&weak, epoch),
         );
     });
 }
@@ -199,36 +189,28 @@ fn on_close(
     });
 }
 
-fn on_setup_timeout(weak: &Weak<ClientInner>, epoch: u64) {
+/// SETUP and the first AUTH_STATE share one deadline; a missing SETUP is reported first.
+fn on_handshake_timeout(weak: &Weak<ClientInner>, epoch: u64) {
     let Some(inner) = weak.upgrade() else { return };
     inner.dispatcher.transact(|s, effects| {
-        if s.epoch != epoch || s.setup_received {
+        if s.epoch != epoch {
             return;
         }
+        let missing = if !s.setup_received {
+            "setup"
+        } else if !s.first_auth_state_received {
+            "auth state"
+        } else {
+            return;
+        };
         let secs = inner.config.action_timeout.as_secs_f64();
+        let message = format!("No {missing} message received for {secs}s");
         timeout_and_reconnect(
             s,
             effects,
             &inner,
-            &format!("No setup message received for {secs}s"),
-            &format!("No setup message received for {secs}s from server"),
-        );
-    });
-}
-
-fn on_auth_state_timeout(weak: &Weak<ClientInner>, epoch: u64) {
-    let Some(inner) = weak.upgrade() else { return };
-    inner.dispatcher.transact(|s, effects| {
-        if s.epoch != epoch || s.first_auth_state_received {
-            return;
-        }
-        let secs = inner.config.action_timeout.as_secs_f64();
-        timeout_and_reconnect(
-            s,
-            effects,
-            &inner,
-            &format!("No auth state message received for {secs}s"),
-            &format!("No auth state message received for {secs}s from server"),
+            &message,
+            &format!("{message} from server"),
         );
     });
 }

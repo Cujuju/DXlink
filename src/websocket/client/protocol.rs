@@ -17,7 +17,7 @@ use super::effects::{
 };
 use super::handlers::on_dead_peer_timeout;
 use super::state::{
-    ClientState, TIMER_AUTH_STATE, TIMER_DEAD_PEER, TIMER_SETUP, end_channel, remove_channel_entry,
+    ClientState, TIMER_DEAD_PEER, TIMER_HANDSHAKE, end_channel, remove_channel_entry,
     set_auth_state, set_channel_state, set_connection_state,
 };
 
@@ -29,7 +29,9 @@ pub(crate) fn handle_setup(
     payload: &Map<String, Value>,
 ) {
     s.setup_received = true;
-    cancel_timer(effects, inner, TIMER_SETUP);
+    if s.first_auth_state_received {
+        cancel_timer(effects, inner, TIMER_HANDSHAKE);
+    }
 
     s.connection_details.server_version = payload
         .get("version")
@@ -69,8 +71,6 @@ pub(crate) fn handle_auth_state(
     inner: &Arc<ClientInner>,
     payload: &Map<String, Value>,
 ) {
-    cancel_timer(effects, inner, TIMER_AUTH_STATE);
-
     let Some(state_str) = payload.get("state").and_then(Value::as_str) else {
         inner.logger.warn("AUTH_STATE message missing state field");
         return;
@@ -88,6 +88,9 @@ pub(crate) fn handle_auth_state(
 
     let is_first = !s.first_auth_state_received;
     s.first_auth_state_received = true;
+    if s.setup_received {
+        cancel_timer(effects, inner, TIMER_HANDSHAKE);
+    }
 
     match new_state {
         AuthState::Unauthorized => {

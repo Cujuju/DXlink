@@ -29,27 +29,24 @@ pub(crate) struct SubscriptionChunk {
 pub(crate) fn build_feed_setup(
     accept: &FeedAcceptConfig,
     event_types: &BTreeSet<String>,
-    include_period_and_format: bool,
     logger: &Logger,
 ) -> Option<ChannelMessage> {
     let mut payload = Map::new();
 
-    if include_period_and_format {
-        if let Some(period) = accept.accept_aggregation_period {
-            if let Some(num) = Number::from_f64(period) {
-                payload.insert("acceptAggregationPeriod".to_owned(), Value::Number(num));
-            } else {
-                logger.warn(format!(
-                    "ignoring non-finite acceptAggregationPeriod: {period}"
-                ));
-            }
+    if let Some(period) = accept.accept_aggregation_period {
+        if let Some(num) = Number::from_f64(period) {
+            payload.insert("acceptAggregationPeriod".to_owned(), Value::Number(num));
+        } else {
+            logger.warn(format!(
+                "ignoring non-finite acceptAggregationPeriod: {period}"
+            ));
         }
-        if let Some(format) = accept.accept_data_format {
-            payload.insert(
-                "acceptDataFormat".to_owned(),
-                Value::String(format.as_str().to_owned()),
-            );
-        }
+    }
+    if let Some(format) = accept.accept_data_format {
+        payload.insert(
+            "acceptDataFormat".to_owned(),
+            Value::String(format.as_str().to_owned()),
+        );
     }
 
     if let Some(fields_map) = &accept.accept_event_fields {
@@ -72,10 +69,15 @@ pub(crate) fn build_feed_setup(
     }
 }
 
-/// Splits `removes` then `adds` into chunks whose approximate size reaches `limit`.
+// Estimated bytes per part of a FEED_SUBSCRIPTION frame. Recordings of the official library show
+// the same split points with these values.
+const ENTRY_BASE_SIZE: usize = 22;
+const FROM_TIME_SIZE: usize = 13;
+const RESET_SIZE: usize = 13;
+
+/// Splits `removes` then `adds` into chunks whose estimated size reaches `limit`.
 ///
-/// Approximate entry size is its serialized JSON byte length plus 1, checked after adding
-/// each entry so a chunk can exceed `limit` by at most one entry.
+/// The size is checked after adding each entry, so a chunk can exceed `limit` by one entry.
 pub(crate) fn chunk_subscriptions(
     reset: bool,
     removes: Vec<FeedSubscription>,
@@ -98,10 +100,10 @@ pub(crate) fn chunk_subscriptions(
     let mut reset_pending = reset;
     let mut cur_remove = Vec::new();
     let mut cur_add = Vec::new();
-    let mut cur_size: usize = 0;
+    let mut cur_size = if reset { RESET_SIZE } else { 0 };
 
     for sub in removes {
-        cur_size = cur_size.saturating_add(entry_wire_size(&sub));
+        cur_size = cur_size.saturating_add(estimated_entry_size(&sub));
         cur_remove.push(sub);
         if cur_size >= limit {
             chunks.push(SubscriptionChunk {
@@ -115,7 +117,7 @@ pub(crate) fn chunk_subscriptions(
     }
 
     for sub in adds {
-        cur_size = cur_size.saturating_add(entry_wire_size(&sub));
+        cur_size = cur_size.saturating_add(estimated_entry_size(&sub));
         cur_add.push(sub);
         if cur_size >= limit {
             chunks.push(SubscriptionChunk {
@@ -326,6 +328,8 @@ fn decode_compact(
     events
 }
 
-fn entry_wire_size(sub: &FeedSubscription) -> usize {
-    serde_json::to_string(sub).map_or(0, |s| s.len()) + 1
+fn estimated_entry_size(sub: &FeedSubscription) -> usize {
+    let source = sub.source.as_ref().map_or(0, |s| s.len() + 1);
+    let from_time = sub.from_time.map_or(0, |_| FROM_TIME_SIZE);
+    ENTRY_BASE_SIZE + sub.event_type.len() + sub.symbol.len() + source + from_time
 }
