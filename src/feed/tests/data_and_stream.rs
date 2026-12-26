@@ -235,3 +235,27 @@ async fn stream_counts_as_feed_handle_and_drop_unregisters() {
     drop(stream);
     assert_eq!(channel.state(), ChannelState::Closed);
 }
+
+#[test]
+fn compact_bad_first_pair_drops_only_that_pair() {
+    let (_client, feed, channel, _sched) = setup_feed(FeedContract::Auto, FeedOptions::default());
+    let received: Arc<Mutex<Vec<FeedEvent>>> = Arc::default();
+    let sink = Arc::clone(&received);
+    feed.add_event_listener(Box::new(move |batch| {
+        sink.lock().unwrap().extend_from_slice(batch);
+    }));
+    channel.set_state(ChannelState::Opened);
+    channel.push_message(config_msg(json!({
+        "dataFormat": "COMPACT",
+        "eventFields": { "Quote": ["eventSymbol"] }
+    })));
+    channel.push_message(data_msg(json!([{}, [], "Quote", ["AAPL"]])));
+
+    let symbols: Vec<_> = received
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|e| e.event_symbol().map(str::to_owned))
+        .collect();
+    assert_eq!(symbols, [Some("AAPL".to_owned())]);
+}

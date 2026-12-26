@@ -88,6 +88,7 @@ pub trait DXLinkChannel: Send + Sync {
     fn send(&self, message: ChannelMessage) -> Result<(), ChannelNotReady>; // Err unless Opened
     fn send_error(&self, error_type: ErrorType, message: &str) -> Result<(), SendErrorFailure>;
     fn state(&self) -> ChannelState;
+    fn open(&self);              // sends the request; for channels from prepare_channel
     fn close(&self);
     fn add_message_listener(&self, l: Box<dyn Fn(&ChannelMessage) + Send + Sync>) -> ListenerId;
     fn add_state_change_listener(&self, l: Box<dyn Fn(ChannelState, ChannelState) + Send + Sync>) -> ListenerId;
@@ -107,7 +108,8 @@ pub trait DXLinkClient: Send + Sync {
     fn auth_state(&self) -> AuthState;
     fn scheduler(&self) -> Arc<dyn Scheduler>;
     fn set_auth_token(&self, token: &str);
-    fn open_channel(&self, service: &str, parameters: Map<String, Value>, options: ChannelOptions) -> Arc<dyn DXLinkChannel>;
+    fn prepare_channel(&self, service: &str, parameters: Map<String, Value>, options: ChannelOptions) -> Arc<dyn DXLinkChannel>;
+    fn open_channel(&self, /* same */) -> Arc<dyn DXLinkChannel>; // prepare_channel, then open()
     // add_/remove_ connection_state_change_listener, auth_state_change_listener (new, prev), error_listener
 }
 
@@ -178,7 +180,7 @@ pub struct ConnectorOptions {
 | `log_level` | Warn |
 | `max_reconnect_attempts` | `None` (unlimited) |
 | `max_reconnect_delay` | 30 s; zero falls back to 30 s |
-| `scheduler` | `DefaultScheduler` |
+| `scheduler` | `None`: a `DefaultScheduler` per client; never share one |
 | `connector_factory` | default connector for the URL |
 
 **Connect.** Same URL as the current connector: no-op. Otherwise disconnect, become `Connecting`,
@@ -237,7 +239,9 @@ the rest in `Requested`. The next `connect()` requests them again.
 send one when a frame arrives and nothing was sent for that long.
 
 **Channels.** Ids are 1, 3, 5, … and are never reused. `open_channel` sends `CHANNEL_REQUEST` at
-once if connected and authorized, else on authorization. `close()` becomes `Closed`, notifies, drops
+once if this connection is authorized, else on authorization. `prepare_channel` creates a channel
+that is not requested until `open()`; the services attach their listeners in between, so no reply
+can arrive before them. `close()` becomes `Closed`, notifies, drops
 message and state listeners and sends `CHANNEL_CANCEL`; it does not wait. A server
 `CHANNEL_CLOSED` does the same without the cancel. Error listeners survive the close. An error with
 no listener is logged. A frame for an unknown channel is logged and skipped.
@@ -355,6 +359,8 @@ fn try_stream_stream<…>(&self, method, input: impl Stream<Item = Result<Req, R
 - With `retry`, a reopened channel gets the same request again. Without it, a dropped connection
   yields the connection error and ends the stream. `stream_stream` never retries.
 - Dropping the stream sends `CHANNEL_CANCEL` unless the channel is already closed.
+- Responses wait in memory until polled, without a limit. A slow reader of a fast stream should drop
+  it or drain it into its own bounded buffer.
 
 ## `protobuf` (feature) and `dxlink-build`
 
@@ -385,6 +391,7 @@ fn try_stream_stream<…>(&self, method, input: impl Stream<Item = Result<Req, R
 | Adds still pending when the channel opens | A second `FEED_SETUP` for their fields | One `FEED_SETUP` |
 | `Any` of a type from the service's own files | Needs a `registry` | Decoded without one |
 | Effects of a nested listener call | Run inside the call | Run after the current effects |
+| `open_channel` after a reconnect, before the server authorizes it | Requested at once if the old connection was authorized | Requested on authorization |
 | Auth token echoed in a server error or close reason | Passed through | Shown as `<redacted>` |
 | Dropping every handle | Client and services keep running | Service closes, client disconnects |
 | Unset numeric config | `NaN` | `None` |

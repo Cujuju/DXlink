@@ -238,8 +238,8 @@ fn listeners_order_and_removal() {
     assert!(!listeners.remove(id2, &mut Effects::new()));
 
     let mut out = Vec::new();
-    for (_, f) in listeners.snapshot() {
-        f(&mut out);
+    for id in listeners.ids() {
+        listeners.get(id).expect("registered")(&mut out);
     }
     assert_eq!(out, vec![1, 3]);
 

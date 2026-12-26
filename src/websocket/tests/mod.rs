@@ -3,6 +3,7 @@
 mod channels_lifecycle;
 mod edge_cases;
 mod errors_reconnect;
+mod guarantees;
 mod handshake;
 mod server_close;
 
@@ -165,7 +166,7 @@ impl Harness {
 
         let mut config = ClientConfig {
             log_level: LogLevel::Debug,
-            scheduler: Arc::clone(&scheduler) as Arc<dyn Scheduler>,
+            scheduler: Some(Arc::clone(&scheduler) as Arc<dyn Scheduler>),
             connector_factory: Arc::new(move |url| {
                 let c = FakeConnector::new(url);
                 connectors_clone.lock().unwrap().push(Arc::clone(&c));

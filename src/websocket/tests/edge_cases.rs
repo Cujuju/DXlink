@@ -92,7 +92,7 @@ fn channel_error_listener_calling_connect_during_stop_connecting_halts_later_cha
 fn unhandled_errors_unknown_channel_and_failing_connector() {
     let sched = Arc::new(ManualScheduler::new());
     let cfg = ClientConfig {
-        scheduler: Arc::clone(&sched) as Arc<dyn Scheduler>,
+        scheduler: Some(Arc::clone(&sched) as Arc<dyn Scheduler>),
         connector_factory: Arc::new(|url| {
             let connector = FakeConnector::new(url);
             connector.push_start_result(Err("refused".to_owned()));
@@ -115,7 +115,7 @@ fn unhandled_errors_unknown_channel_and_failing_connector() {
     let conn = FakeConnector::new("wss://user:pass@example.test/ws?secret=1");
     let c = Arc::clone(&conn);
     let cfg2 = ClientConfig {
-        scheduler: Arc::clone(&sched2) as Arc<dyn Scheduler>,
+        scheduler: Some(Arc::clone(&sched2) as Arc<dyn Scheduler>),
         connector_factory: Arc::new(move |_| Arc::clone(&c) as Arc<dyn WebSocketConnector>),
         ..ClientConfig::default()
     };

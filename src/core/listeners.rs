@@ -64,10 +64,6 @@ impl<F: ?Sized + Send + Sync + 'static> Listeners<F> {
         self.entries.is_empty()
     }
 
-    pub(crate) fn snapshot(&self) -> Vec<(ListenerId, Arc<F>)> {
-        self.entries.clone()
-    }
-
     pub(crate) fn get(&self, id: ListenerId) -> Option<Arc<F>> {
         self.entries
             .iter()

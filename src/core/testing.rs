@@ -112,7 +112,7 @@ struct MockChannelState {
     message_listeners: Listeners<MessageListenerFn>,
     state_listeners: Listeners<ChannelStateListenerFn>,
     error_listeners: Listeners<ErrorListenerFn>,
-    open_while_attaching: bool,
+    open_on_request: bool,
     on_next_send: Option<Box<dyn FnOnce() + Send>>,
 }
 
@@ -143,7 +143,7 @@ impl MockChannel {
                 message_listeners: Listeners::new(),
                 state_listeners: Listeners::new(),
                 error_listeners: Listeners::new(),
-                open_while_attaching: false,
+                open_on_request: false,
                 on_next_send: None,
             })),
         }
@@ -264,19 +264,19 @@ impl DXLinkChannel for MockChannel {
         self.inner.read(|s| s.state)
     }
 
+    fn open(&self) {
+        if self.inner.read(|s| s.open_on_request) {
+            self.set_state(ChannelState::Opened);
+        }
+    }
+
     fn close(&self) {
-        self.inner.transact(|s, effects| {
-            let prev = s.state;
-            if prev == ChannelState::Closed {
-                return;
-            }
-            s.state = ChannelState::Closed;
-            let state_listeners = s.state_listeners.snapshot();
-            s.message_listeners.clear(effects);
-            s.state_listeners.clear(effects);
-            for (_, listener) in state_listeners {
-                effects.push(move || listener(ChannelState::Closed, prev));
-            }
+        self.inner
+            .transact(|s, effects| s.message_listeners.clear(effects));
+        self.set_state(ChannelState::Closed);
+        let inner = Arc::clone(&self.inner);
+        self.inner.transact(|_, effects| {
+            effects.push(move || inner.transact(|s, effects| s.state_listeners.clear(effects)));
         });
     }
 
@@ -286,12 +286,7 @@ impl DXLinkChannel for MockChannel {
     }
 
     fn add_state_change_listener(&self, listener: Box<ChannelStateListenerFn>) -> ListenerId {
-        self.inner.transact(|s, _| {
-            if std::mem::take(&mut s.open_while_attaching) {
-                s.state = ChannelState::Opened;
-            }
-            s.state_listeners.add(listener)
-        })
+        self.inner.transact(|s, _| s.state_listeners.add(listener))
     }
 
     fn add_error_listener(&self, listener: Box<ErrorListenerFn>) -> ListenerId {
@@ -325,7 +320,7 @@ struct MockClientState {
     auth_token: Option<String>,
     next_channel_id: u64,
     channels: Vec<Arc<MockChannel>>,
-    open_while_attaching: bool,
+    open_on_request: bool,
     connection_state_listeners: Listeners<ConnStateListenerFn>,
     auth_state_listeners: Listeners<AuthStateListenerFn>,
     error_listeners: Listeners<ErrorListenerFn>,
@@ -361,7 +356,7 @@ impl MockClient {
                 auth_token: None,
                 next_channel_id: 1,
                 channels: Vec::new(),
-                open_while_attaching: false,
+                open_on_request: false,
                 connection_state_listeners: Listeners::new(),
                 auth_state_listeners: Listeners::new(),
                 error_listeners: Listeners::new(),
@@ -373,9 +368,9 @@ impl MockClient {
         Arc::clone(&self.scheduler)
     }
 
-    /// Makes later channels open just before their first state listener is attached.
-    pub(crate) fn open_channels_while_attaching(&self) {
-        self.inner.transact(|s, _| s.open_while_attaching = true);
+    /// Makes later channels open as soon as they are requested.
+    pub(crate) fn open_channels_on_request(&self) {
+        self.inner.transact(|s, _| s.open_on_request = true);
     }
 
     pub(crate) fn channels(&self) -> Vec<Arc<MockChannel>> {
@@ -463,7 +458,7 @@ impl DXLinkClient for MockClient {
         });
     }
 
-    fn open_channel(
+    fn prepare_channel(
         &self,
         service: &str,
         parameters: Map<String, Value>,
@@ -474,7 +469,7 @@ impl DXLinkClient for MockClient {
             s.next_channel_id += 2;
             let ch = Arc::new(MockChannel::new(id, service, parameters, options));
             ch.inner
-                .transact(|c, _| c.open_while_attaching = s.open_while_attaching);
+                .transact(|c, _| c.open_on_request = s.open_on_request);
             s.channels.push(Arc::clone(&ch));
             ch
         });

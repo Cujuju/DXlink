@@ -32,7 +32,7 @@ impl ColdCall {
     fn start(self) -> ActiveCall {
         let mut params = Map::with_capacity(1);
         params.insert(PARAM_METHOD_NAME.to_owned(), Value::String(self.method));
-        let channel = self.client.open_channel(
+        let channel = self.client.prepare_channel(
             &self.service,
             params,
             ChannelOptions {
@@ -82,8 +82,6 @@ impl ColdCall {
             }
         }));
 
-        shared.sync_channel_state();
-
         let input_task = match (stream_input, state_rx) {
             (Some(input), Some(state_rx)) => match Handle::try_current() {
                 Ok(handle) => {
@@ -97,6 +95,7 @@ impl ColdCall {
             },
             _ => None,
         };
+        channel.open();
 
         ActiveCall {
             shared,

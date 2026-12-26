@@ -14,13 +14,14 @@ use serde_json::{Map, Value};
 
 use crate::core::{
     AuthState, ChannelOptions, ChannelState, ConnectionDetails, ConnectionState, DXLinkChannel,
-    DXLinkClient, DXLinkError, Dispatcher, ListenerId, Listeners, Logger, Scheduler, loggable_url,
+    DXLinkClient, DXLinkError, DefaultScheduler, Dispatcher, ListenerId, Listeners, Logger,
+    Scheduler, loggable_url,
 };
 
 use super::WireMessage;
 use super::channel::DXLinkWebSocketChannel;
 use super::config::ClientConfig;
-use effects::{send_channel_request, send_frame};
+use effects::send_frame;
 use lifecycle::{do_disconnect, do_reconnect, queue_connector_start};
 use state::{ChannelEntry, ClientState, set_auth_state, set_connection_state};
 
@@ -29,6 +30,7 @@ pub(crate) type Clock = Arc<dyn Fn() -> Duration + Send + Sync>;
 pub(crate) struct ClientInner {
     pub(crate) dispatcher: Dispatcher<ClientState>,
     pub(crate) config: ClientConfig,
+    pub(crate) scheduler: Arc<dyn Scheduler>,
     pub(crate) clock: Clock,
     pub(crate) logger: Logger,
 }
@@ -39,7 +41,7 @@ impl Drop for ClientInner {
         if let Some(c) = connector {
             c.stop();
         }
-        self.config.scheduler.clear();
+        self.scheduler.clear();
     }
 }
 
@@ -58,10 +60,15 @@ impl DXLinkWebSocketClient {
 
     pub(crate) fn with_clock(config: ClientConfig, clock: Clock) -> Self {
         let logger = Logger::new("DXLinkWebSocketClient", config.log_level);
+        let scheduler = config
+            .scheduler
+            .clone()
+            .unwrap_or_else(|| Arc::new(DefaultScheduler::new()));
         Self {
             inner: Arc::new(ClientInner {
                 dispatcher: Dispatcher::new(ClientState::new()),
                 config,
+                scheduler,
                 clock,
                 logger,
             }),
@@ -136,7 +143,7 @@ impl DXLinkClient for DXLinkWebSocketClient {
     }
 
     fn scheduler(&self) -> Arc<dyn Scheduler> {
-        Arc::clone(&self.inner.config.scheduler)
+        Arc::clone(&self.inner.scheduler)
     }
 
     fn set_auth_token(&self, token: &str) {
@@ -144,7 +151,7 @@ impl DXLinkClient for DXLinkWebSocketClient {
             s.auth_token = Some(token.to_owned());
             if s.connection_state == ConnectionState::Connected {
                 set_auth_state(s, effects, &self.inner, AuthState::Authorizing, false);
-                s.sent_token = Some(token.to_owned());
+                s.sent_tokens.push(token.to_owned());
                 let mut payload = Map::new();
                 payload.insert("token".to_owned(), Value::String(token.to_owned()));
                 send_frame(
@@ -157,13 +164,13 @@ impl DXLinkClient for DXLinkWebSocketClient {
         });
     }
 
-    fn open_channel(
+    fn prepare_channel(
         &self,
         service: &str,
         parameters: Map<String, Value>,
         options: ChannelOptions,
     ) -> Arc<dyn DXLinkChannel> {
-        let id = self.inner.dispatcher.transact(|s, effects| {
+        let id = self.inner.dispatcher.transact(|s, _| {
             let id = s.next_channel_id;
             s.next_channel_id = s.next_channel_id.saturating_add(2);
             s.channels.insert(
@@ -173,6 +180,7 @@ impl DXLinkClient for DXLinkWebSocketClient {
                     service: service.to_owned(),
                     parameters: parameters.clone(),
                     options,
+                    opened_by_owner: false,
                     state: ChannelState::Requested,
                     requested_on_epoch: None,
                     message_listeners: Listeners::new(),
@@ -181,11 +189,6 @@ impl DXLinkClient for DXLinkWebSocketClient {
                 },
             );
 
-            if s.connection_state == ConnectionState::Connected
-                && s.auth_state == AuthState::Authorized
-            {
-                send_channel_request(s, effects, &self.inner, id);
-            }
             id
         });
 

@@ -39,7 +39,7 @@ fn opens_feed_channel_with_contract_space_and_feed() {
 #[test]
 fn channel_opened_before_listeners_are_attached_is_noticed() {
     let client = MockClient::new();
-    client.open_channels_while_attaching();
+    client.open_channels_on_request();
     let feed = DXLinkFeed::new(&client, FeedContract::Auto, FeedOptions::default());
     feed.configure(FeedAcceptConfig {
         accept_data_format: Some(FeedDataFormat::Compact),

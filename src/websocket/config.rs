@@ -4,7 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::core::{DefaultScheduler, LogLevel, Scheduler};
+use crate::core::{LogLevel, Scheduler};
 
 use super::{DefaultWebSocketConnector, WebSocketConnector};
 
@@ -39,8 +39,9 @@ pub struct ClientConfig {
     pub max_reconnect_attempts: Option<u32>,
     /// Upper bound on reconnect backoff delay; zero falls back to 30 seconds.
     pub max_reconnect_delay: Duration,
-    /// Timer scheduler used by the client and its services.
-    pub scheduler: Arc<dyn Scheduler>,
+    /// Timer scheduler for the client and its services. `None` gives each client its own
+    /// [`DefaultScheduler`](crate::core::DefaultScheduler). Clients must not share one.
+    pub scheduler: Option<Arc<dyn Scheduler>>,
     /// Factory that builds a [`WebSocketConnector`] for each connection URL.
     pub connector_factory: ConnectorFactory,
 }
@@ -55,7 +56,7 @@ impl Default for ClientConfig {
             log_level: LogLevel::Warn,
             max_reconnect_attempts: None,
             max_reconnect_delay: DEFAULT_MAX_RECONNECT_DELAY,
-            scheduler: Arc::new(DefaultScheduler::new()),
+            scheduler: None,
             connector_factory: default_connector_factory(),
         }
     }

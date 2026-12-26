@@ -123,12 +123,6 @@ impl FeedInner {
             .transact(|s, effects| self.apply_channel_state(s, new_state, effects));
     }
 
-    /// Catches up with a channel that changed state before the listeners were attached.
-    pub(crate) fn sync_channel_state(self: &Arc<Self>) {
-        self.dispatcher
-            .transact(|s, effects| self.apply_channel_state(s, self.channel.state(), effects));
-    }
-
     fn apply_channel_state(
         self: &Arc<Self>,
         s: &mut FeedState,

@@ -109,7 +109,7 @@ pub(crate) fn do_reconnect(s: &mut ClientState, effects: &mut Effects, inner: &A
     let active_channels: Vec<(u64, bool)> = s
         .channels
         .values()
-        .filter(|ch| ch.state != ChannelState::Closed)
+        .filter(|ch| ch.is_active())
         .map(|ch| (ch.id, ch.options.reconnect))
         .collect();
     for (id, reconnect) in active_channels {
@@ -154,7 +154,7 @@ fn finish_stop_connecting(weak: &Weak<ClientInner>, stop_epoch: u64, final_error
         let active_ids: Vec<u64> = s
             .channels
             .values()
-            .filter(|ch| ch.state != ChannelState::Closed)
+            .filter(|ch| ch.is_active())
             .map(|ch| ch.id)
             .collect();
         for id in active_ids {
@@ -181,7 +181,7 @@ fn finalize_stop_connecting_channels(weak: &Weak<ClientInner>, stop_epoch: u64) 
         let active_channels: Vec<(u64, bool)> = s
             .channels
             .values()
-            .filter(|ch| ch.state != ChannelState::Closed)
+            .filter(|ch| ch.is_active())
             .map(|ch| (ch.id, ch.options.reconnect))
             .collect();
         for (id, reconnect) in active_channels {

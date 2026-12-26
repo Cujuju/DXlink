@@ -54,7 +54,7 @@ impl DXLinkFeed {
             params.insert("feed".to_owned(), Value::String(feed.clone()));
         }
 
-        let channel = client.open_channel(FEED_SERVICE_NAME, params, ChannelOptions::default());
+        let channel = client.prepare_channel(FEED_SERVICE_NAME, params, ChannelOptions::default());
         let channel_id = channel.id();
         let logger = Logger::new(format!("DXLinkFeed({channel_id})"), options.log_level);
 
@@ -82,7 +82,7 @@ impl DXLinkFeed {
             }
         }));
 
-        inner.sync_channel_state();
+        channel.open();
 
         Self {
             handle: Arc::new(FeedHandle { inner }),

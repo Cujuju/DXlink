@@ -27,6 +27,9 @@ pub trait DXLinkChannel: Send + Sync {
     /// Returns the current channel state.
     fn state(&self) -> ChannelState;
 
+    /// Requests a channel made by [`DXLinkClient::prepare_channel`]. Later calls do nothing.
+    fn open(&self);
+
     /// Closes the channel.
     fn close(&self);
 
@@ -84,13 +87,26 @@ pub trait DXLinkClient: Send + Sync {
     /// Sets the authorization token.
     fn set_auth_token(&self, token: &str);
 
+    /// Creates a channel without requesting it. Attach listeners, then call
+    /// [`DXLinkChannel::open`]: no reply can arrive before they are in place.
+    fn prepare_channel(
+        &self,
+        service: &str,
+        parameters: Map<String, Value>,
+        options: ChannelOptions,
+    ) -> Arc<dyn DXLinkChannel>;
+
     /// Opens a channel for the given service, parameters, and options.
     fn open_channel(
         &self,
         service: &str,
         parameters: Map<String, Value>,
         options: ChannelOptions,
-    ) -> Arc<dyn DXLinkChannel>;
+    ) -> Arc<dyn DXLinkChannel> {
+        let channel = self.prepare_channel(service, parameters, options);
+        channel.open();
+        channel
+    }
 
     /// Registers a listener for connection state changes `(new_state, prev_state)`.
     fn add_connection_state_change_listener(

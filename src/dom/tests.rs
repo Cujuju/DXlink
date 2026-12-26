@@ -257,7 +257,7 @@ fn server_close_drops_service_listeners() {
 #[test]
 fn channel_opened_before_listeners_are_attached_is_noticed() {
     let client = MockClient::new();
-    client.open_channels_while_attaching();
+    client.open_channels_on_request();
     let dom = DXLinkDepthOfMarket::new(
         &client,
         DomParameters {

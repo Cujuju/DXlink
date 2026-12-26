@@ -219,6 +219,8 @@ impl RpcService {
 }
 
 /// Cold stream of decoded RPC responses; dropping it cancels an active call.
+///
+/// Responses that have arrived wait in memory, without a limit, until the stream is polled.
 pub struct RpcStream<Res> {
     inner: RawRpcStream,
     decode: fn(Value) -> Result<Res, RpcError>,

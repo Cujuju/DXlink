@@ -83,7 +83,7 @@ impl DXLinkDepthOfMarket {
             params.insert("feed".to_owned(), Value::String(feed));
         }
 
-        let channel = client.open_channel("DOM", params, ChannelOptions::default());
+        let channel = client.prepare_channel("DOM", params, ChannelOptions::default());
         let logger = Logger::new(format!("DOM#{}", channel.id()), options.log_level);
 
         let inner = Arc::new(Inner {
@@ -113,7 +113,7 @@ impl DXLinkDepthOfMarket {
             }
         }));
 
-        inner.sync_channel_state();
+        channel.open();
 
         Self {
             handle: Arc::new(Handle { inner }),
@@ -175,11 +175,6 @@ impl Inner {
     fn on_channel_state_change(self: &Arc<Self>, new_state: ChannelState) {
         self.dispatcher
             .transact(|s, effects| self.apply_channel_state(s, new_state, effects));
-    }
-
-    fn sync_channel_state(self: &Arc<Self>) {
-        self.dispatcher
-            .transact(|s, effects| self.apply_channel_state(s, self.channel.state(), effects));
     }
 
     fn apply_channel_state(

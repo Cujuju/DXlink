@@ -11,7 +11,7 @@ use crate::core::{
 
 use super::WireMessage;
 use super::client::ClientInner;
-use super::client::effects::send_frame;
+use super::client::effects::{send_channel_request, send_frame};
 use super::client::state::close_channel_entry;
 
 /// Multiplexed channel handle backed by [`super::DXLinkWebSocketClient`].
@@ -99,12 +99,31 @@ impl DXLinkChannel for DXLinkWebSocketChannel {
         })
     }
 
-    fn close(&self) {
+    fn open(&self) {
         self.inner.dispatcher.transact(|s, effects| {
-            if !close_channel_entry(s, effects, self.id) {
+            let Some(ch) = s.channels.get_mut(&self.id) else {
+                return;
+            };
+            if ch.opened_by_owner || ch.state == ChannelState::Closed {
                 return;
             }
-            if s.connector.is_some() {
+            ch.opened_by_owner = true;
+            if s.can_request_channels() {
+                send_channel_request(s, effects, &self.inner, self.id);
+            }
+        });
+    }
+
+    fn close(&self) {
+        self.inner.dispatcher.transact(|s, effects| {
+            let was_opened = s
+                .channels
+                .get(&self.id)
+                .is_some_and(|ch| ch.opened_by_owner);
+            if !close_channel_entry(s, effects, &self.inner, self.id) {
+                return;
+            }
+            if was_opened && s.connector.is_some() {
                 let wire = WireMessage::new("CHANNEL_CANCEL", self.id, Map::new());
                 send_frame(s, effects, &self.inner, wire);
             }

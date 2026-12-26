@@ -81,7 +81,7 @@ pub(crate) fn handle_auth_state(
         other => {
             inner
                 .logger
-                .warn(format!("unknown AUTH_STATE value: {other}"));
+                .warn(format!("unknown AUTH_STATE value: {}", s.redact(other)));
             return;
         }
     };
@@ -133,9 +133,7 @@ pub(crate) fn handle_auth_state(
             let to_request: Vec<u64> = s
                 .channels
                 .values()
-                .filter(|ch| {
-                    ch.state != ChannelState::Closed && ch.requested_on_epoch != Some(s.epoch)
-                })
+                .filter(|ch| ch.is_active() && ch.requested_on_epoch != Some(s.epoch))
                 .map(|ch| ch.id)
                 .collect();
             for id in to_request {
@@ -246,7 +244,7 @@ fn parse_wire_error(s: &ClientState, payload: &Map<String, Value>) -> DXLinkErro
     let error_type = payload
         .get("error")
         .and_then(Value::as_str)
-        .map(ErrorType::from_wire)
+        .map(|error| ErrorType::from_wire(&s.redact(error)))
         .unwrap_or(ErrorType::Unknown);
     let message = payload
         .get("message")

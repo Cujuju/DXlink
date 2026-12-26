@@ -1,5 +1,5 @@
 use std::fmt;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 use prost_reflect::prost_types::{DescriptorProto, FileDescriptorProto};
 use prost_reflect::{
@@ -21,12 +21,8 @@ impl fmt::Display for CodecError {
 
 impl std::error::Error for CodecError {}
 
-/// Merged descriptor pool for decoding responses, with lazy placeholders for
-/// unresolved `google.protobuf.Any` types when `keep_unresolved_any` is set.
-pub(super) struct ResponsePool {
-    base: DescriptorPool,
-    extended: Mutex<DescriptorPool>,
-}
+/// Merged descriptor pool for decoding responses.
+pub(super) struct ResponsePool(DescriptorPool);
 
 impl ResponsePool {
     pub(super) fn new(
@@ -39,30 +35,25 @@ impl ResponsePool {
             // well-known type is fine.
             merged.add_file_descriptor_protos(extra.file_descriptor_protos().cloned())?;
         }
-        Ok(Self {
-            extended: Mutex::new(merged.clone()),
-            base: merged,
-        })
+        Ok(Self(merged))
     }
 
     /// Returns the pool to decode `value` with. With `keep_unresolved_any`, it holds an empty
-    /// placeholder message for each `Any` type in `value` that is otherwise unknown.
+    /// placeholder message for each `Any` type in `value` that is otherwise unknown. The
+    /// placeholders last as long as the response, so new type names cannot pile up.
     fn pool_for(&self, value: &Value, keep_unresolved_any: bool) -> DescriptorPool {
-        let mut missing = Vec::new();
+        let mut pool = self.0.clone();
         if keep_unresolved_any {
-            collect_missing_any_types(value, &self.base, &mut missing);
-        }
-        if missing.is_empty() {
-            return self.base.clone();
-        }
-        let mut pool = self.extended.lock().unwrap_or_else(PoisonError::into_inner);
-        for name in &missing {
-            // A name that clashes with a package cannot be added; decoding then reports it.
-            if pool.get_message_by_name(name).is_none() {
-                let _ = pool.add_file_descriptor_proto(synthetic_file_descriptor(name));
+            let mut missing = Vec::new();
+            collect_missing_any_types(value, &self.0, &mut missing);
+            for name in &missing {
+                // A name that clashes with a package cannot be added; decoding then reports it.
+                if pool.get_message_by_name(name).is_none() {
+                    let _ = pool.add_file_descriptor_proto(synthetic_file_descriptor(name));
+                }
             }
         }
-        pool.clone()
+        pool
     }
 }
 

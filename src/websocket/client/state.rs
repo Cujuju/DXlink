@@ -36,11 +36,19 @@ pub(crate) struct ChannelEntry {
     pub(crate) service: String,
     pub(crate) parameters: Map<String, Value>,
     pub(crate) options: ChannelOptions,
+    /// Set by `open()`. Until then connection changes do not affect the channel.
+    pub(crate) opened_by_owner: bool,
     pub(crate) state: ChannelState,
     pub(crate) requested_on_epoch: Option<u64>,
     pub(crate) message_listeners: Listeners<ChannelMessageListenerFn>,
     pub(crate) state_listeners: Listeners<ChannelStateListenerFn>,
     pub(crate) error_listeners: Listeners<ErrorListenerFn>,
+}
+
+impl ChannelEntry {
+    pub(crate) fn is_active(&self) -> bool {
+        self.opened_by_owner && self.state != ChannelState::Closed
+    }
 }
 
 pub(crate) struct ClientState {
@@ -51,8 +59,8 @@ pub(crate) struct ClientState {
     pub(crate) connector: Option<Arc<dyn WebSocketConnector>>,
     pub(crate) last_loggable_url: Option<String>,
     pub(crate) auth_token: Option<String>,
-    /// Last token sent, kept after a rejection so server text can still be redacted.
-    pub(crate) sent_token: Option<String>,
+    /// Tokens sent on this connection, kept after a rejection so server text can be redacted.
+    pub(crate) sent_tokens: Vec<String>,
 
     // Per-connection protocol state.
     pub(crate) setup_received: bool,
@@ -78,12 +86,19 @@ pub(crate) struct ClientState {
 }
 
 impl ClientState {
-    /// Server text with the auth token masked, in case the server echoes it back.
+    /// Server text with every sent auth token masked, in case the server echoes one back.
     pub(crate) fn redact(&self, text: &str) -> String {
-        match self.sent_token.as_deref() {
-            Some(token) if !token.is_empty() => text.replace(token, REDACTED),
-            _ => text.to_owned(),
-        }
+        self.sent_tokens
+            .iter()
+            .filter(|token| !token.is_empty())
+            .fold(text.to_owned(), |text, token| text.replace(token, REDACTED))
+    }
+
+    /// Whether the server has authorized this connection, so channels can be requested.
+    pub(crate) fn can_request_channels(&self) -> bool {
+        self.established
+            && self.connection_state == ConnectionState::Connected
+            && self.auth_state == AuthState::Authorized
     }
 
     pub(crate) fn new() -> Self {
@@ -101,7 +116,7 @@ impl ClientState {
             connector: None,
             last_loggable_url: None,
             auth_token: None,
-            sent_token: None,
+            sent_tokens: Vec::new(),
             setup_received: false,
             first_auth_state_received: false,
             requires_auth: false,
@@ -122,6 +137,7 @@ impl ClientState {
     }
 
     pub(crate) fn reset_per_connection(&mut self) {
+        self.sent_tokens.clear();
         self.setup_received = false;
         self.first_auth_state_received = false;
         self.requires_auth = false;
@@ -222,22 +238,26 @@ pub(crate) fn set_channel_state(
 pub(crate) fn close_channel_entry(
     s: &mut ClientState,
     effects: &mut Effects,
+    inner: &Arc<ClientInner>,
     channel_id: u64,
 ) -> bool {
     let Some(ch) = s.channels.get_mut(&channel_id) else {
         return false;
     };
     ch.message_listeners.clear(effects);
-    let prev = ch.state;
-    if prev == ChannelState::Closed {
+    if ch.state == ChannelState::Closed {
         return false;
     }
-    ch.state = ChannelState::Closed;
-    let state_listeners = ch.state_listeners.snapshot();
-    for (_, listener) in state_listeners {
-        effects.push(move || listener(ChannelState::Closed, prev));
-    }
-    ch.state_listeners.clear(effects);
+    set_channel_state(s, effects, inner, channel_id, ChannelState::Closed);
+    let weak = Arc::downgrade(inner);
+    effects.push(move || {
+        let Some(inner) = weak.upgrade() else { return };
+        inner.dispatcher.transact(|s, effects| {
+            if let Some(ch) = s.channels.get_mut(&channel_id) {
+                ch.state_listeners.clear(effects);
+            }
+        });
+    });
     true
 }
 

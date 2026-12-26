@@ -75,6 +75,9 @@ impl DXLinkChannel for HookChannel {
     fn state(&self) -> ChannelState {
         self.inner.state()
     }
+    fn open(&self) {
+        self.inner.open();
+    }
     fn close(&self) {
         self.close_calls.fetch_add(1, Ordering::SeqCst);
         self.inner.close();
@@ -104,16 +107,18 @@ impl DXLinkChannel for HookChannel {
 
 pub(super) struct HookClient {
     pub(super) inner: MockClient,
-    pub(super) pre_open: bool,
     pub(super) close_calls: Arc<AtomicUsize>,
     pub(super) reject_send: Arc<AtomicBool>,
 }
 
 impl HookClient {
-    pub(super) fn new(pre_open: bool, reject_send: bool) -> Self {
+    pub(super) fn new(opens_on_request: bool, reject_send: bool) -> Self {
+        let inner = MockClient::new();
+        if opens_on_request {
+            inner.open_channels_on_request();
+        }
         Self {
-            inner: MockClient::new(),
-            pre_open,
+            inner,
             close_calls: Arc::new(AtomicUsize::new(0)),
             reject_send: Arc::new(AtomicBool::new(reject_send)),
         }
@@ -148,17 +153,14 @@ impl DXLinkClient for HookClient {
     fn set_auth_token(&self, token: &str) {
         self.inner.set_auth_token(token);
     }
-    fn open_channel(
+    fn prepare_channel(
         &self,
         service: &str,
         parameters: Map<String, Value>,
         options: ChannelOptions,
     ) -> Arc<dyn DXLinkChannel> {
-        let _ = self.inner.open_channel(service, parameters, options);
+        let _ = self.inner.prepare_channel(service, parameters, options);
         let mock = self.inner.channels().pop().expect("channel created");
-        if self.pre_open {
-            mock.set_state(ChannelState::Opened);
-        }
         Arc::new(HookChannel {
             inner: mock,
             close_calls: Arc::clone(&self.close_calls),
@@ -425,19 +427,9 @@ async fn two_concurrent_calls_use_separate_channels() {
 }
 
 #[tokio::test]
-async fn already_opened_and_opened_while_attaching_send_once() {
-    let pre = Arc::new(HookClient::new(true, false));
-    let svc = RpcService::new(Arc::clone(&pre) as _, "RPC", RpcOptions::default());
-    let mut s = svc.request_response::<_, Pong>("fast", Ping { n: 5 }, CallOptions::default());
-    assert!(poll_once(&mut s).is_pending());
-    let ch = Arc::clone(&pre.inner.channels()[0]);
-    assert_eq!(ch.sent_messages(), vec![data_msg(json!({ "n": 5 }))]);
-    ch.push_message(data_msg(json!({ "reply": 50 })));
-    ch.set_state(ChannelState::Closed);
-    assert_eq!(s.next().await.unwrap().unwrap(), Pong { reply: 50 });
-
+async fn channel_opened_during_the_request_sends_once() {
     let racing = Arc::new(MockClient::new());
-    racing.open_channels_while_attaching();
+    racing.open_channels_on_request();
     let svc2 = RpcService::new(Arc::clone(&racing) as _, "RPC", RpcOptions::default());
     let mut s2 = svc2.request_response::<_, Pong>("race", Ping { n: 9 }, CallOptions::default());
     assert!(poll_once(&mut s2).is_pending());

@@ -67,7 +67,7 @@ fn on_open(weak: &Weak<ClientInner>, epoch: u64) {
 
         if let Some(token) = s.auth_token.clone() {
             set_auth_state(s, effects, &inner, AuthState::Authorizing, false);
-            s.sent_token = Some(token.clone());
+            s.sent_tokens.push(token.clone());
             let mut auth_payload = Map::new();
             auth_payload.insert("token".to_owned(), Value::String(token));
             send_frame(

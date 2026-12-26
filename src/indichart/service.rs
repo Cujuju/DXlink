@@ -72,7 +72,7 @@ impl DXLinkIndiChart {
         let mut params = Map::new();
         params.insert("indicators".to_owned(), Value::Object(indicators_map));
 
-        let channel = client.open_channel("INDICHART", params, ChannelOptions::default());
+        let channel = client.prepare_channel("INDICHART", params, ChannelOptions::default());
         let logger = Logger::new(format!("INDICHART#{}", channel.id()), LogLevel::Warn);
 
         let inner = Arc::new(Inner {
@@ -95,7 +95,7 @@ impl DXLinkIndiChart {
             }
         }));
 
-        inner.sync_channel_state();
+        channel.open();
 
         Self {
             handle: Arc::new(Handle { inner }),

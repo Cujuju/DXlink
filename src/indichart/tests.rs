@@ -304,7 +304,7 @@ fn close_drops_listeners_and_drop_last_handle_closes_channel() {
 #[test]
 fn channel_opened_before_listeners_are_attached_is_noticed() {
     let client = MockClient::new();
-    client.open_channels_while_attaching();
+    client.open_channels_on_request();
     let chart = DXLinkIndiChart::new(&client, BTreeMap::new());
     chart.setup(IndiChartAcceptConfig {
         accept_data_format: Some(IndiChartDataFormat::Full),

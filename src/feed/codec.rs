@@ -262,7 +262,7 @@ fn decode_compact(
     compact_schema: &CompactSchema,
     logger: &Logger,
 ) -> Vec<FeedEvent> {
-    if items.first().is_some_and(Value::is_object) {
+    if items.iter().all(Value::is_object) {
         logger.warn("received FULL FEED_DATA while configured for COMPACT format; dropping");
         return Vec::new();
     }

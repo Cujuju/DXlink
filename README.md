@@ -119,7 +119,8 @@ again.
 ```rust
 use dxlink::{ClientConfig, DXLinkClient, DXLinkWebSocketClient, ErrorType};
 
-fn watch_errors(url: &str) {
+/// The connection lasts as long as the returned client.
+fn connect_and_watch(url: &str) -> DXLinkWebSocketClient {
     let config = ClientConfig {
         max_reconnect_attempts: Some(5),
         ..ClientConfig::default()
@@ -131,6 +132,7 @@ fn watch_errors(url: &str) {
         }
     }));
     client.connect(url);
+    client
 }
 ```
 

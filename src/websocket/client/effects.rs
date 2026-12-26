@@ -114,20 +114,17 @@ pub(crate) fn schedule_timer<F>(
         if inner.dispatcher.read(|s| s.epoch != epoch) {
             return;
         }
-        inner
-            .config
-            .scheduler
-            .schedule(Box::new(callback), delay, key);
+        inner.scheduler.schedule(Box::new(callback), delay, key);
     });
 }
 
 pub(crate) fn cancel_timer(effects: &mut Effects, inner: &Arc<ClientInner>, key: &'static str) {
-    let scheduler = Arc::clone(&inner.config.scheduler);
+    let scheduler = Arc::clone(&inner.scheduler);
     effects.push(move || scheduler.cancel(key));
 }
 
 pub(crate) fn clear_timers(effects: &mut Effects, inner: &Arc<ClientInner>) {
-    let scheduler = Arc::clone(&inner.config.scheduler);
+    let scheduler = Arc::clone(&inner.scheduler);
     effects.push(move || scheduler.clear());
 }
 
