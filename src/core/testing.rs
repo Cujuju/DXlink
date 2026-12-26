@@ -113,6 +113,7 @@ struct MockChannelState {
     message_listeners: Listeners<MessageListenerFn>,
     state_listeners: Listeners<ChannelStateListenerFn>,
     error_listeners: Listeners<ErrorListenerFn>,
+    open_while_attaching: bool,
 }
 
 /// Test double implementing [`DXLinkChannel`].
@@ -143,6 +144,7 @@ impl MockChannel {
                 message_listeners: Listeners::new(),
                 state_listeners: Listeners::new(),
                 error_listeners: Listeners::new(),
+                open_while_attaching: false,
             })),
         }
     }
@@ -273,8 +275,8 @@ impl DXLinkChannel for MockChannel {
             }
             s.state = ChannelState::Closed;
             let state_listeners = s.state_listeners.snapshot();
-            s.message_listeners.clear();
-            s.state_listeners.clear();
+            s.message_listeners.clear(effects);
+            s.state_listeners.clear(effects);
             for (_, listener) in state_listeners {
                 effects.push(move || listener(ChannelState::Closed, prev));
             }
@@ -287,7 +289,12 @@ impl DXLinkChannel for MockChannel {
     }
 
     fn add_state_change_listener(&self, listener: Box<ChannelStateListenerFn>) -> ListenerId {
-        self.inner.transact(|s, _| s.state_listeners.add(listener))
+        self.inner.transact(|s, _| {
+            if std::mem::take(&mut s.open_while_attaching) {
+                s.state = ChannelState::Opened;
+            }
+            s.state_listeners.add(listener)
+        })
     }
 
     fn add_error_listener(&self, listener: Box<ErrorListenerFn>) -> ListenerId {
@@ -295,20 +302,20 @@ impl DXLinkChannel for MockChannel {
     }
 
     fn remove_message_listener(&self, id: ListenerId) {
-        self.inner.transact(|s, _| {
-            s.message_listeners.remove(id);
+        self.inner.transact(|s, effects| {
+            s.message_listeners.remove(id, effects);
         });
     }
 
     fn remove_state_change_listener(&self, id: ListenerId) {
-        self.inner.transact(|s, _| {
-            s.state_listeners.remove(id);
+        self.inner.transact(|s, effects| {
+            s.state_listeners.remove(id, effects);
         });
     }
 
     fn remove_error_listener(&self, id: ListenerId) {
-        self.inner.transact(|s, _| {
-            s.error_listeners.remove(id);
+        self.inner.transact(|s, effects| {
+            s.error_listeners.remove(id, effects);
         });
     }
 }
@@ -321,6 +328,7 @@ struct MockClientState {
     auth_token: Option<String>,
     next_channel_id: u64,
     channels: Vec<Arc<MockChannel>>,
+    open_while_attaching: bool,
     connection_state_listeners: Listeners<ConnStateListenerFn>,
     auth_state_listeners: Listeners<AuthStateListenerFn>,
     error_listeners: Listeners<ErrorListenerFn>,
@@ -356,6 +364,7 @@ impl MockClient {
                 auth_token: None,
                 next_channel_id: 1,
                 channels: Vec::new(),
+                open_while_attaching: false,
                 connection_state_listeners: Listeners::new(),
                 auth_state_listeners: Listeners::new(),
                 error_listeners: Listeners::new(),
@@ -365,6 +374,11 @@ impl MockClient {
 
     pub(crate) fn manual_scheduler(&self) -> Arc<ManualScheduler> {
         Arc::clone(&self.scheduler)
+    }
+
+    /// Makes later channels open just before their first state listener is attached.
+    pub(crate) fn open_channels_while_attaching(&self) {
+        self.inner.transact(|s, _| s.open_while_attaching = true);
     }
 
     pub(crate) fn channels(&self) -> Vec<Arc<MockChannel>> {
@@ -478,6 +492,8 @@ impl DXLinkClient for MockClient {
             let id = s.next_channel_id;
             s.next_channel_id += 2;
             let ch = Arc::new(MockChannel::new(id, service, parameters, options));
+            ch.inner
+                .transact(|c, _| c.open_while_attaching = s.open_while_attaching);
             s.channels.push(Arc::clone(&ch));
             ch
         });
@@ -493,8 +509,8 @@ impl DXLinkClient for MockClient {
     }
 
     fn remove_connection_state_change_listener(&self, id: ListenerId) {
-        self.inner.transact(|s, _| {
-            s.connection_state_listeners.remove(id);
+        self.inner.transact(|s, effects| {
+            s.connection_state_listeners.remove(id, effects);
         });
     }
 
@@ -504,8 +520,8 @@ impl DXLinkClient for MockClient {
     }
 
     fn remove_auth_state_change_listener(&self, id: ListenerId) {
-        self.inner.transact(|s, _| {
-            s.auth_state_listeners.remove(id);
+        self.inner.transact(|s, effects| {
+            s.auth_state_listeners.remove(id, effects);
         });
     }
 
@@ -514,8 +530,8 @@ impl DXLinkClient for MockClient {
     }
 
     fn remove_error_listener(&self, id: ListenerId) {
-        self.inner.transact(|s, _| {
-            s.error_listeners.remove(id);
+        self.inner.transact(|s, effects| {
+            s.error_listeners.remove(id, effects);
         });
     }
 }

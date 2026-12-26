@@ -7,7 +7,8 @@ use serde_json::Map;
 use super::testing::{ManualScheduler, MockClient};
 use super::{
     ChannelMessage, ChannelNotReady, ChannelOptions, ChannelState, DXLinkClient, DXLinkError,
-    DefaultScheduler, Dispatcher, ErrorType, Listeners, Scheduler, SendErrorFailure, loggable_url,
+    DefaultScheduler, Dispatcher, Effects, ErrorType, Listeners, Scheduler, SendErrorFailure,
+    loggable_url,
 };
 
 #[test]
@@ -233,8 +234,8 @@ fn listeners_order_and_removal() {
     assert_ne!(id2, id3);
     assert!(!listeners.is_empty());
 
-    assert!(listeners.remove(id2));
-    assert!(!listeners.remove(id2));
+    assert!(listeners.remove(id2, &mut Effects::new()));
+    assert!(!listeners.remove(id2, &mut Effects::new()));
 
     let mut out = Vec::new();
     for (_, f) in listeners.snapshot() {
@@ -242,7 +243,7 @@ fn listeners_order_and_removal() {
     }
     assert_eq!(out, vec![1, 3]);
 
-    listeners.clear();
+    listeners.clear(&mut Effects::new());
     assert!(listeners.is_empty());
 }
 

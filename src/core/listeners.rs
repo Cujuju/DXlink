@@ -1,6 +1,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use super::dispatcher::Effects;
+
 static NEXT_LISTENER_ID: AtomicU64 = AtomicU64::new(1);
 
 /// Process-wide unique identifier for a registered listener.
@@ -14,17 +16,20 @@ impl ListenerId {
 }
 
 /// Ordered registry of listeners supporting cheap snapshots and lookup-at-delivery.
+///
+/// Removed listeners are dropped as effects, outside the state lock: a listener may own the last
+/// handle of a service, whose drop takes that lock.
 pub(crate) struct Listeners<F: ?Sized> {
     entries: Vec<(ListenerId, Arc<F>)>,
 }
 
-impl<F: ?Sized> Default for Listeners<F> {
+impl<F: ?Sized + Send + Sync + 'static> Default for Listeners<F> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl<F: ?Sized> Listeners<F> {
+impl<F: ?Sized + Send + Sync + 'static> Listeners<F> {
     pub(crate) fn new() -> Self {
         Self {
             entries: Vec::new(),
@@ -37,17 +42,21 @@ impl<F: ?Sized> Listeners<F> {
         id
     }
 
-    pub(crate) fn remove(&mut self, id: ListenerId) -> bool {
+    pub(crate) fn remove(&mut self, id: ListenerId, effects: &mut Effects) -> bool {
         if let Some(pos) = self.entries.iter().position(|(k, _)| *k == id) {
-            self.entries.remove(pos);
+            let removed = self.entries.remove(pos);
+            effects.push(move || drop(removed));
             true
         } else {
             false
         }
     }
 
-    pub(crate) fn clear(&mut self) {
-        self.entries.clear();
+    pub(crate) fn clear(&mut self, effects: &mut Effects) {
+        let removed = std::mem::take(&mut self.entries);
+        if !removed.is_empty() {
+            effects.push(move || drop(removed));
+        }
     }
 
     pub(crate) fn is_empty(&self) -> bool {
