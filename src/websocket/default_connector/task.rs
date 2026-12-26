@@ -13,7 +13,7 @@ use super::{ConnectorInner, FrameDirection, TransportError, invoke_listener};
 use crate::core::loggable_url;
 use crate::websocket::WireMessage;
 
-/// Upper bound on flushing queued frames and the close frame when a session ends.
+/// Upper bound on flushing queued frames and the closing handshake when a session ends.
 const STOP_FLUSH_TIMEOUT: Duration = Duration::from_secs(5);
 
 const CLOSE_NORMAL: u16 = 1000;
@@ -209,7 +209,12 @@ async fn flush_and_close(ws_stream: &mut WsStream, rx: &mut mpsc::UnboundedRecei
             return;
         }
     }
-    let _ = ws_stream.close(None).await;
+    if ws_stream.close(None).await.is_err() {
+        return;
+    }
+    // Dropping the socket with unread data resets the connection, which can discard the close
+    // frame. Read until the peer closes; callers bound the wait.
+    while let Some(Ok(_)) = ws_stream.next().await {}
 }
 
 fn stop_requested(stop_rx: &mut oneshot::Receiver<()>) -> bool {
