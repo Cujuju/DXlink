@@ -385,6 +385,7 @@ fn try_stream_stream<…>(&self, method, input: impl Stream<Item = Result<Req, R
 | Adds still pending when the channel opens | A second `FEED_SETUP` for their fields | One `FEED_SETUP` |
 | `Any` of a type from the service's own files | Needs a `registry` | Decoded without one |
 | Effects of a nested listener call | Run inside the call | Run after the current effects |
+| Auth token echoed in a server error or close reason | Passed through | Shown as `<redacted>` |
 | Dropping every handle | Client and services keep running | Service closes, client disconnects |
 | Unset numeric config | `NaN` | `None` |
 | Event delivery as a stream | Listener only | Listener, or stream with a drop counter |

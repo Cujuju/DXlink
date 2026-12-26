@@ -37,7 +37,7 @@ use futures_util::StreamExt;
 async fn main() {
     let client = DXLinkWebSocketClient::new(ClientConfig::default());
     // Optional: set a token for servers that require authentication.
-    // client.set_auth_token("your-token");
+    // client.set_auth_token(&token);
     client.connect("wss://demo.dxfeed.com/market-data/dxlink-ws");
 
     let feed = DXLinkFeed::new(&client, FeedContract::Auto, FeedOptions::default());

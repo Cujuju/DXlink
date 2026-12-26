@@ -255,3 +255,43 @@ fn handshake_timeout_names_the_first_missing_message() {
         assert_eq!(errors, [expected]);
     }
 }
+
+#[test]
+fn echoed_auth_token_is_redacted_from_errors() {
+    const TOKEN: &str = "echoed-token";
+    let h = Harness::new();
+    h.client.set_auth_token(TOKEN);
+    h.client.connect("wss://test/dxlink");
+    let conn = h.connector();
+    conn.fire_open();
+    conn.fire_message(setup_msg("0.1-server", None));
+    conn.fire_message(auth_state_msg("UNAUTHORIZED"));
+    conn.fire_message(auth_state_msg("UNAUTHORIZED"));
+    // The client has forgotten the token by now, but the server can still echo it.
+    conn.fire_message(super::error_msg(
+        0,
+        "UNAUTHORIZED",
+        "bad token echoed-token",
+    ));
+    conn.fire_close("closed for echoed-token", true, Some(4001));
+
+    let errors = h.take_errors();
+    assert!(errors.iter().any(|e| e.message.contains("<redacted>")));
+    assert!(
+        errors.iter().all(|e| !e.message.contains(TOKEN)),
+        "{errors:?}"
+    );
+}
+
+#[test]
+fn echoed_auth_token_is_redacted_from_the_close_reason() {
+    let h = Harness::new();
+    h.client.set_auth_token("echoed-token");
+    h.client.connect("wss://test/dxlink");
+    let conn = h.connector();
+    conn.fire_open();
+    conn.fire_close("closed for echoed-token", true, Some(4001));
+
+    let messages: Vec<String> = h.take_errors().into_iter().map(|e| e.message).collect();
+    assert_eq!(messages, ["closed for <redacted> (code 4001)"]);
+}

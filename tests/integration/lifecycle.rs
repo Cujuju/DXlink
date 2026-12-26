@@ -124,7 +124,7 @@ async fn rejected_token_is_not_retried() {
     client.add_error_listener(Box::new(move |err| {
         errors_clone.lock().expect("lock").push(err.clone());
         if err.is_final {
-            final_clone.notify_waiters();
+            final_clone.notify_one();
         }
     }));
 

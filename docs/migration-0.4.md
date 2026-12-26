@@ -7,6 +7,9 @@ Version 0.4 replaces the 0.3 modules (`client`, `connection`, `error`, `events`,
 Methods on `DXLinkWebSocketClient` and `DXLinkFeed` are synchronous and take `&self`. Both types
 are cheaply cloneable; dropping the last handle closes the feed or disconnects the client.
 
+Listeners run on the client's own dispatch path, so a slow listener delays every channel and
+keepalive. Do slow work on a `FeedEventStream`, or hand the events to your own task.
+
 ## API mapping
 
 | 0.3 item | 0.4 replacement |

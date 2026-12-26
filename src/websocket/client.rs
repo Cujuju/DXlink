@@ -144,6 +144,7 @@ impl DXLinkClient for DXLinkWebSocketClient {
             s.auth_token = Some(token.to_owned());
             if s.connection_state == ConnectionState::Connected {
                 set_auth_state(s, effects, &self.inner, AuthState::Authorizing, false);
+                s.sent_token = Some(token.to_owned());
                 let mut payload = Map::new();
                 payload.insert("token".to_owned(), Value::String(token.to_owned()));
                 send_frame(

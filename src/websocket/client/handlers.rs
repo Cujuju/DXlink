@@ -67,6 +67,7 @@ fn on_open(weak: &Weak<ClientInner>, epoch: u64) {
 
         if let Some(token) = s.auth_token.clone() {
             set_auth_state(s, effects, &inner, AuthState::Authorizing, false);
+            s.sent_token = Some(token.clone());
             let mut auth_payload = Map::new();
             auth_payload.insert("token".to_owned(), Value::String(token));
             send_frame(
@@ -152,13 +153,13 @@ fn on_close(
                 ErrorType::ConnectFailed
             };
             let base = if reason.is_empty() {
-                "Connection closed"
+                "Connection closed".to_owned()
             } else {
-                reason
+                s.redact(reason)
             };
             let message = match close_code {
                 Some(code) => format!("{base} (code {code})"),
-                None => base.to_owned(),
+                None => base,
             };
             let err = DXLinkError {
                 error_type,

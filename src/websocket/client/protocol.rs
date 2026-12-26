@@ -154,7 +154,7 @@ pub(crate) fn handle_channel_zero_error(
     inner: &Arc<ClientInner>,
     payload: &Map<String, Value>,
 ) {
-    let err = parse_wire_error(payload);
+    let err = parse_wire_error(s, payload);
     s.last_error = Some(err.clone());
     if !err.message.is_empty() {
         s.last_protocol_error_message = Some(err.message.clone());
@@ -212,7 +212,7 @@ pub(crate) fn handle_channel_message(
             end_channel(s, effects, inner, channel_id);
         }
         "ERROR" => {
-            let err = parse_wire_error(&msg.payload);
+            let err = parse_wire_error(s, &msg.payload);
             publish_channel_error(s, effects, inner, channel_id, err, None);
         }
         _ => {
@@ -242,7 +242,7 @@ pub(crate) fn handle_channel_message(
     }
 }
 
-fn parse_wire_error(payload: &Map<String, Value>) -> DXLinkError {
+fn parse_wire_error(s: &ClientState, payload: &Map<String, Value>) -> DXLinkError {
     let error_type = payload
         .get("error")
         .and_then(Value::as_str)
@@ -251,11 +251,10 @@ fn parse_wire_error(payload: &Map<String, Value>) -> DXLinkError {
     let message = payload
         .get("message")
         .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_owned();
+        .unwrap_or_default();
     DXLinkError {
         error_type,
-        message,
+        message: s.redact(message),
         close_code: None,
         is_final: false,
     }

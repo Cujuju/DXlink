@@ -19,6 +19,7 @@ pub(crate) const PROTOCOL_VERSION: &str = "0.1";
 pub(crate) const CLIENT_VERSION: &str = concat!("0.1-dxlink-rs/", env!("CARGO_PKG_VERSION"));
 pub(crate) const MIN_DEAD_PEER_CHECK_DELAY: Duration = Duration::from_millis(200);
 
+const REDACTED: &str = "<redacted>";
 pub(crate) const TIMER_HANDSHAKE: &str = "handshake";
 pub(crate) const TIMER_KEEPALIVE: &str = "keepalive";
 pub(crate) const TIMER_DEAD_PEER: &str = "dead_peer";
@@ -50,6 +51,8 @@ pub(crate) struct ClientState {
     pub(crate) connector: Option<Arc<dyn WebSocketConnector>>,
     pub(crate) last_loggable_url: Option<String>,
     pub(crate) auth_token: Option<String>,
+    /// Last token sent, kept after a rejection so server text can still be redacted.
+    pub(crate) sent_token: Option<String>,
 
     // Per-connection protocol state.
     pub(crate) setup_received: bool,
@@ -75,6 +78,14 @@ pub(crate) struct ClientState {
 }
 
 impl ClientState {
+    /// Server text with the auth token masked, in case the server echoes it back.
+    pub(crate) fn redact(&self, text: &str) -> String {
+        match self.sent_token.as_deref() {
+            Some(token) if !token.is_empty() => text.replace(token, REDACTED),
+            _ => text.to_owned(),
+        }
+    }
+
     pub(crate) fn new() -> Self {
         Self {
             epoch: 0,
@@ -90,6 +101,7 @@ impl ClientState {
             connector: None,
             last_loggable_url: None,
             auth_token: None,
+            sent_token: None,
             setup_received: false,
             first_auth_state_received: false,
             requires_auth: false,
