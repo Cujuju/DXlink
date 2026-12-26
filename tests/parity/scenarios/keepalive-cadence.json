@@ -2,7 +2,7 @@
   "name": "keepalive-cadence",
   "description": "Client sends periodic KEEPALIVE frames at keepaliveInterval",
   "keepalive": true,
-  "config": { "keepaliveInterval": 0.1, "maxReconnectDelay": 0.05 },
+  "config": { "keepaliveInterval": 0.5, "maxReconnectDelay": 0.05 },
   "steps": [
     { "client": { "op": "connect" } },
     { "expectConnection": true },
