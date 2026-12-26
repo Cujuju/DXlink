@@ -198,7 +198,8 @@ remaining time, at least 200 ms.
 `UNAUTHORIZED` forgets the token and records a terminal `Unauthorized` error, keeping the reason of
 an earlier ERROR if there was one. `AUTHORIZED` marks the connection established, resets the attempt
 count and the recorded errors, becomes `Connected`, and requests every channel that is not closed,
-in id order; closed ones are forgotten. Auth listeners run on every AUTH_STATE, even if unchanged.
+in id order; closed ones are forgotten. Auth listeners run after that, on every AUTH_STATE, even if
+unchanged.
 
 **ERROR on channel 0.** Published to the error listeners. Terminal if it is `UNAUTHORIZED` while not
 authorized, `UNSUPPORTED_PROTOCOL`, or `BAD_ACTION` before the server's SETUP. The connection is not
@@ -225,7 +226,7 @@ is not closed (stop if a listener connected again), then close channels without 
 the rest in `Requested`. The next `connect()` requests them again.
 
 **Disconnect.** Stop the connector, clear the scheduler, reset attempts and errors, become
-`NotConnected` and `Unauthorized`. The token and the channels are kept; channel states do not change.
+`NotConnected` and `Unauthorized`. Auth listeners run even if it was `Unauthorized`. The token and the channels are kept; channel states do not change.
 
 **Token.** `set_auth_token` stores it and, when `Connected`, sends `AUTH` at once.
 
@@ -268,9 +269,9 @@ DXLinkFeed::new(client: &dyn DXLinkClient, contract, options) // Clone handle
   the current config.
 - **Subscriptions.** Keyed by type, source and symbol. Changes are batched for
   `batch_subscriptions_time`, then sent as `FEED_SUBSCRIPTION` frames: removes first, then adds,
-  split when the approximate size reaches the chunk limit. Removing a pending add drops it.
-  `clear_subscriptions()` drops pending changes and sends `reset: true` on the next frame, on its
-  own if nothing else is pending. It also empties `subscriptions()`.
+  split when the approximate size reaches the chunk limit. Removing a pending add drops it and
+  still sends the remove. `clear_subscriptions()` drops pending changes and sends `reset: true` on
+  the next frame, on its own if nothing else is pending. It also empties `subscriptions()`.
 - **Reopen.** On `Opened`, resend all subscriptions at once with `reset: true` on the first frame.
   On `Requested`, cancel the pending batch and keep its changes.
 - **Ticker** sends only type and symbol; extra members are dropped with a warning.
@@ -374,7 +375,7 @@ fn try_stream_stream<…>(&self, method, input: impl Stream<Item = Result<Req, R
 | COMPACT message with several event types | Later pairs are lost | All pairs are decoded |
 | Bad pair in a COMPACT message | Whole message is dropped | That pair is dropped |
 | Integers above 2^53 | Rounded | Exact |
-| Clearing with nothing else pending | `subscriptions()` keeps the old entries | Emptied |
+| Clearing subscriptions | `subscriptions()` keeps the old entries | Emptied |
 | Effects of a nested listener call | Run inside the call | Run after the current effects |
 | Dropping every handle | Client and services keep running | Service closes, client disconnects |
 | Unset numeric config | `NaN` | `None` |

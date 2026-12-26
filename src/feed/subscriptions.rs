@@ -116,15 +116,9 @@ impl FeedInner {
             for sub in normalized {
                 let key = SubscriptionKey::from(&sub);
                 s.pending_add.remove(&key);
-                if s.subscriptions.contains_key(&key) {
-                    s.pending_remove.insert(key, sub);
-                }
+                s.pending_remove.insert(key, sub);
             }
-            if !s.pending_add.is_empty() || !s.pending_remove.is_empty() || s.pending_reset {
-                self.schedule_batch(s, effects);
-            } else {
-                self.cancel_batch(s, effects);
-            }
+            self.schedule_batch(s, effects);
         });
     }
 

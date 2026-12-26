@@ -101,7 +101,13 @@ fn add_then_remove_same_key_in_one_batch() {
     feed.remove_subscriptions([sub]);
     sched.advance(DEFAULT_BATCH);
 
-    assert!(channel.take_sent_messages().is_empty());
+    let sent = channel.take_sent_messages();
+    assert_eq!(sent.len(), 1);
+    assert!(!sent[0].payload.contains_key("add"));
+    assert_eq!(
+        sent[0].payload.get("remove"),
+        Some(&json!([{ "type": "Quote", "symbol": "AAPL" }]))
+    );
     assert!(feed.subscriptions().is_empty());
 }
 
