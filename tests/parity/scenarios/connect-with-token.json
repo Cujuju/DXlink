@@ -1,0 +1,19 @@
+{
+  "name": "connect-with-token",
+  "description": "Connect with auth token set before connect",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "setAuthToken", "token": "secret-token" } },
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "expect": { "type": "AUTH", "channel": 0, "token": "secret-token" } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "state" } },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true },
+    { "client": { "op": "state" } }
+  ]
+}

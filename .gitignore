@@ -27,3 +27,4 @@ src/.DS_Store
 /cobertura.xml
 /tarpaulin-report.html
 .secrets
+tests/parity/node_modules/

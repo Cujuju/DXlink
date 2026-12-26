@@ -1,0 +1,68 @@
+{
+  "client": [
+    {
+      "event": "connectionState",
+      "prev": "NOT_CONNECTED",
+      "state": "CONNECTING"
+    },
+    {
+      "event": "authState",
+      "prev": "UNAUTHORIZED",
+      "state": "AUTHORIZING"
+    },
+    {
+      "event": "authState",
+      "prev": "AUTHORIZING",
+      "state": "UNAUTHORIZED"
+    },
+    {
+      "event": "authState",
+      "prev": "UNAUTHORIZED",
+      "state": "UNAUTHORIZED"
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTING",
+      "state": "NOT_CONNECTED"
+    },
+    {
+      "event": "authState",
+      "prev": "UNAUTHORIZED",
+      "state": "UNAUTHORIZED"
+    },
+    {
+      "error": {
+        "final": true,
+        "message": "Authorization refused by the server",
+        "type": "UNAUTHORIZED"
+      },
+      "event": "clientError"
+    },
+    {
+      "authState": "UNAUTHORIZED",
+      "channels": {},
+      "connectionDetails": {
+        "clientVersion": "<version>",
+        "protocolVersion": "0.1"
+      },
+      "connectionState": "NOT_CONNECTED",
+      "event": "state"
+    }
+  ],
+  "frames": [
+    [
+      {
+        "acceptKeepaliveTimeout": 60,
+        "channel": 0,
+        "keepaliveTimeout": 60,
+        "type": "SETUP",
+        "version": "<version>"
+      },
+      {
+        "channel": 0,
+        "token": "bad-token",
+        "type": "AUTH"
+      }
+    ]
+  ]
+}

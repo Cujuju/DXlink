@@ -1,0 +1,24 @@
+{
+  "name": "rpc-input-error",
+  "description": "Error on bidirectional RPC input stream propagates to output and closes channel",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "rpcCall", "ref": "r1", "service": "Chat", "style": "bidi", "method": "Talk" } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "Chat" } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "Chat" } },
+    { "settle": 60 },
+    { "client": { "op": "rpcInput", "ref": "r1", "payload": { "msg": "hi" } } },
+    { "expect": { "type": "CHANNEL_DATA", "channel": 1, "payload": { "msg": "hi" } } },
+    { "client": { "op": "rpcInputError", "ref": "r1", "message": "boom" } },
+    { "expect": { "type": "CHANNEL_CANCEL", "channel": 1 } },
+    { "settle": 60 },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}

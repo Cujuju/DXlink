@@ -1,0 +1,182 @@
+{
+  "client": [
+    {
+      "event": "connectionState",
+      "prev": "NOT_CONNECTED",
+      "state": "CONNECTING"
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTING",
+      "state": "CONNECTED"
+    },
+    {
+      "event": "authState",
+      "prev": "UNAUTHORIZED",
+      "state": "AUTHORIZED"
+    },
+    {
+      "event": "channelState",
+      "prev": "REQUESTED",
+      "ref": "d1",
+      "state": "OPENED"
+    },
+    {
+      "config": {
+        "aggregationPeriod": 0.1,
+        "dataFormat": "FULL",
+        "depthLimit": 5,
+        "orderFields": [
+          "price",
+          "size"
+        ]
+      },
+      "event": "domConfig",
+      "ref": "d1"
+    },
+    {
+      "asks": [
+        {
+          "price": 150.1,
+          "size": 20
+        }
+      ],
+      "bids": [
+        {
+          "price": 150,
+          "size": 10
+        }
+      ],
+      "event": "domSnapshot",
+      "ref": "d1",
+      "time": 1700000000000
+    },
+    {
+      "error": {
+        "closeCode": 1006,
+        "message": "Connection error (code 1006)",
+        "type": "CONNECTION_LOST"
+      },
+      "event": "clientError"
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTED",
+      "state": "CONNECTING"
+    },
+    {
+      "event": "channelState",
+      "prev": "OPENED",
+      "ref": "d1",
+      "state": "REQUESTED"
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTING",
+      "state": "CONNECTED"
+    },
+    {
+      "event": "authState",
+      "prev": "AUTHORIZED",
+      "state": "AUTHORIZED"
+    },
+    {
+      "event": "channelState",
+      "prev": "REQUESTED",
+      "ref": "d1",
+      "state": "OPENED"
+    },
+    {
+      "event": "channelState",
+      "prev": "OPENED",
+      "ref": "d1",
+      "state": "CLOSED"
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTED",
+      "state": "NOT_CONNECTED"
+    },
+    {
+      "event": "authState",
+      "prev": "AUTHORIZED",
+      "state": "UNAUTHORIZED"
+    }
+  ],
+  "frames": [
+    [
+      {
+        "acceptKeepaliveTimeout": 60,
+        "channel": 0,
+        "keepaliveTimeout": 60,
+        "type": "SETUP",
+        "version": "<version>"
+      },
+      {
+        "channel": 1,
+        "parameters": {
+          "sources": [
+            "NTV",
+            "BZX"
+          ],
+          "space": "sp1",
+          "symbol": "AAPL"
+        },
+        "service": "DOM",
+        "type": "CHANNEL_REQUEST"
+      },
+      {
+        "channel": 1,
+        "type": "DOM_SETUP"
+      },
+      {
+        "acceptAggregationPeriod": 0.1,
+        "acceptDataFormat": "FULL",
+        "acceptDepthLimit": 5,
+        "acceptOrderFields": [
+          "price",
+          "size"
+        ],
+        "channel": 1,
+        "type": "DOM_SETUP"
+      }
+    ],
+    [
+      {
+        "acceptKeepaliveTimeout": 60,
+        "channel": 0,
+        "keepaliveTimeout": 60,
+        "type": "SETUP",
+        "version": "<version>"
+      },
+      {
+        "channel": 1,
+        "parameters": {
+          "sources": [
+            "NTV",
+            "BZX"
+          ],
+          "space": "sp1",
+          "symbol": "AAPL"
+        },
+        "service": "DOM",
+        "type": "CHANNEL_REQUEST"
+      },
+      {
+        "acceptAggregationPeriod": 0.1,
+        "acceptDataFormat": "FULL",
+        "acceptDepthLimit": 5,
+        "acceptOrderFields": [
+          "price",
+          "size"
+        ],
+        "channel": 1,
+        "type": "DOM_SETUP"
+      },
+      {
+        "channel": 1,
+        "type": "CHANNEL_CANCEL"
+      }
+    ]
+  ]
+}

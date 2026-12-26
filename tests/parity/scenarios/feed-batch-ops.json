@@ -1,0 +1,47 @@
+{
+  "name": "feed-batch-ops",
+  "description": "Add, remove, and clear subscriptions in one batch and across batches",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "openFeed", "ref": "f1", "contract": "AUTO", "options": { "batchSubscriptionsTime": 40 } } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "FEED" } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "FEED" } },
+    { "settle": 60 },
+    { "client": { "op": "feedAdd", "ref": "f1", "subscriptions": [{ "type": "Quote", "symbol": "AAPL" }, { "type": "Quote", "symbol": "GOOG" }] } },
+    { "expect": { "type": "FEED_SUBSCRIPTION", "channel": 1, "add": [{ "type": "Quote", "symbol": "AAPL" }, { "type": "Quote", "symbol": "GOOG" }] } },
+    { "client": { "op": "feedRemove", "ref": "f1", "subscriptions": [{ "type": "Quote", "symbol": "AAPL" }] } },
+    { "client": { "op": "feedAdd", "ref": "f1", "subscriptions": [{ "type": "Quote", "symbol": "MSFT" }] } },
+    { "expect": { "type": "FEED_SUBSCRIPTION", "channel": 1, "remove": [{ "type": "Quote", "symbol": "AAPL" }], "add": [{ "type": "Quote", "symbol": "MSFT" }] } },
+    { "client": { "op": "feedSubscriptions", "ref": "f1" } },
+    { "client": { "op": "feedClear", "ref": "f1" } },
+    { "expect": { "type": "FEED_SUBSCRIPTION", "channel": 1, "reset": true } },
+    { "client": { "op": "feedSubscriptions", "ref": "f1" } },
+    { "client": { "op": "feedAdd", "ref": "f1", "subscriptions": [{ "type": "Quote", "symbol": "TSLA" }] } },
+    { "client": { "op": "feedClear", "ref": "f1" } },
+    { "client": { "op": "feedAdd", "ref": "f1", "subscriptions": [{ "type": "Quote", "symbol": "NVDA" }] } },
+    { "expect": { "type": "FEED_SUBSCRIPTION", "channel": 1, "reset": true, "add": [{ "type": "Quote", "symbol": "NVDA" }] } },
+    { "client": { "op": "feedSubscriptions", "ref": "f1" } },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ],
+  "differences": {
+    "reason": "Official library keeps old entries in getSubscriptions() after clearSubscriptions() with nothing else pending; Rust crate empties subscriptions().",
+    "client": [
+      { "event": "connectionState", "prev": "NOT_CONNECTED", "state": "CONNECTING" },
+      { "event": "connectionState", "prev": "CONNECTING", "state": "CONNECTED" },
+      { "event": "authState", "prev": "UNAUTHORIZED", "state": "AUTHORIZED" },
+      { "event": "channelState", "prev": "REQUESTED", "ref": "f1", "state": "OPENED" },
+      { "event": "feedSubscriptions", "ref": "f1", "subscriptions": [{ "symbol": "GOOG", "type": "Quote" }, { "symbol": "MSFT", "type": "Quote" }] },
+      { "event": "feedSubscriptions", "ref": "f1", "subscriptions": [] },
+      { "event": "feedSubscriptions", "ref": "f1", "subscriptions": [{ "symbol": "NVDA", "type": "Quote" }] },
+      { "event": "connectionState", "prev": "CONNECTED", "state": "NOT_CONNECTED" },
+      { "event": "authState", "prev": "AUTHORIZED", "state": "UNAUTHORIZED" }
+    ]
+  }
+}

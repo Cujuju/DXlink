@@ -1,0 +1,86 @@
+{
+  "client": [
+    {
+      "event": "connectionState",
+      "prev": "NOT_CONNECTED",
+      "state": "CONNECTING"
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTING",
+      "state": "CONNECTED"
+    },
+    {
+      "event": "authState",
+      "prev": "UNAUTHORIZED",
+      "state": "AUTHORIZED"
+    },
+    {
+      "event": "channelState",
+      "prev": "REQUESTED",
+      "ref": "f1",
+      "state": "OPENED"
+    },
+    {
+      "config": {
+        "aggregationPeriod": 0,
+        "dataFormat": "FULL",
+        "eventFields": {}
+      },
+      "event": "feedConfig",
+      "ref": "f1"
+    },
+    {
+      "event": "feedEvents",
+      "events": [
+        {
+          "askPrice": 150.2,
+          "bidPrice": 150.1,
+          "eventSymbol": "AAPL",
+          "eventType": "Quote"
+        },
+        {
+          "eventSymbol": "AAPL",
+          "eventType": "Trade",
+          "price": 150.15,
+          "size": 100
+        }
+      ],
+      "ref": "f1"
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTED",
+      "state": "NOT_CONNECTED"
+    },
+    {
+      "event": "authState",
+      "prev": "AUTHORIZED",
+      "state": "UNAUTHORIZED"
+    }
+  ],
+  "frames": [
+    [
+      {
+        "acceptKeepaliveTimeout": 60,
+        "channel": 0,
+        "keepaliveTimeout": 60,
+        "type": "SETUP",
+        "version": "<version>"
+      },
+      {
+        "channel": 1,
+        "parameters": {
+          "contract": "AUTO"
+        },
+        "service": "FEED",
+        "type": "CHANNEL_REQUEST"
+      },
+      {
+        "acceptDataFormat": "FULL",
+        "channel": 1,
+        "type": "FEED_SETUP"
+      }
+    ]
+  ]
+}

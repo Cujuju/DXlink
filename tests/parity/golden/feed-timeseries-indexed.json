@@ -1,0 +1,123 @@
+{
+  "client": [
+    {
+      "event": "connectionState",
+      "prev": "NOT_CONNECTED",
+      "state": "CONNECTING"
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTING",
+      "state": "CONNECTED"
+    },
+    {
+      "event": "authState",
+      "prev": "UNAUTHORIZED",
+      "state": "AUTHORIZED"
+    },
+    {
+      "event": "channelState",
+      "prev": "REQUESTED",
+      "ref": "f1",
+      "state": "OPENED"
+    },
+    {
+      "event": "feedSubscriptions",
+      "ref": "f1",
+      "subscriptions": [
+        {
+          "fromTime": 1700000000000,
+          "symbol": "AAPL{=d}",
+          "type": "Candle"
+        },
+        {
+          "source": "NTV",
+          "symbol": "AAPL",
+          "type": "Order"
+        },
+        {
+          "source": "BZX",
+          "symbol": "AAPL",
+          "type": "Order"
+        }
+      ]
+    },
+    {
+      "event": "feedSubscriptions",
+      "ref": "f1",
+      "subscriptions": [
+        {
+          "fromTime": 1700000000000,
+          "symbol": "AAPL{=d}",
+          "type": "Candle"
+        },
+        {
+          "source": "BZX",
+          "symbol": "AAPL",
+          "type": "Order"
+        }
+      ]
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTED",
+      "state": "NOT_CONNECTED"
+    },
+    {
+      "event": "authState",
+      "prev": "AUTHORIZED",
+      "state": "UNAUTHORIZED"
+    }
+  ],
+  "frames": [
+    [
+      {
+        "acceptKeepaliveTimeout": 60,
+        "channel": 0,
+        "keepaliveTimeout": 60,
+        "type": "SETUP",
+        "version": "<version>"
+      },
+      {
+        "channel": 1,
+        "parameters": {
+          "contract": "HISTORY"
+        },
+        "service": "FEED",
+        "type": "CHANNEL_REQUEST"
+      },
+      {
+        "add": [
+          {
+            "fromTime": 1700000000000,
+            "symbol": "AAPL{=d}",
+            "type": "Candle"
+          },
+          {
+            "source": "NTV",
+            "symbol": "AAPL",
+            "type": "Order"
+          },
+          {
+            "source": "BZX",
+            "symbol": "AAPL",
+            "type": "Order"
+          }
+        ],
+        "channel": 1,
+        "type": "FEED_SUBSCRIPTION"
+      },
+      {
+        "channel": 1,
+        "remove": [
+          {
+            "source": "NTV",
+            "symbol": "AAPL",
+            "type": "Order"
+          }
+        ],
+        "type": "FEED_SUBSCRIPTION"
+      }
+    ]
+  ]
+}

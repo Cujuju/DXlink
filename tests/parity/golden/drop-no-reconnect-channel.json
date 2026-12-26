@@ -1,0 +1,139 @@
+{
+  "client": [
+    {
+      "event": "connectionState",
+      "prev": "NOT_CONNECTED",
+      "state": "CONNECTING"
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTING",
+      "state": "CONNECTED"
+    },
+    {
+      "event": "authState",
+      "prev": "UNAUTHORIZED",
+      "state": "AUTHORIZED"
+    },
+    {
+      "event": "channelState",
+      "prev": "REQUESTED",
+      "ref": "ch1",
+      "state": "OPENED"
+    },
+    {
+      "event": "channelState",
+      "prev": "REQUESTED",
+      "ref": "ch2",
+      "state": "OPENED"
+    },
+    {
+      "error": {
+        "closeCode": 1006,
+        "message": "Connection error (code 1006)",
+        "type": "CONNECTION_LOST"
+      },
+      "event": "clientError"
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTED",
+      "state": "CONNECTING"
+    },
+    {
+      "error": {
+        "closeCode": 1006,
+        "message": "Connection error (code 1006)",
+        "type": "CONNECTION_LOST"
+      },
+      "event": "channelError",
+      "ref": "ch1"
+    },
+    {
+      "event": "channelState",
+      "prev": "OPENED",
+      "ref": "ch1",
+      "state": "CLOSED"
+    },
+    {
+      "event": "channelState",
+      "prev": "OPENED",
+      "ref": "ch2",
+      "state": "REQUESTED"
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTING",
+      "state": "CONNECTED"
+    },
+    {
+      "event": "authState",
+      "prev": "AUTHORIZED",
+      "state": "AUTHORIZED"
+    },
+    {
+      "authState": "AUTHORIZED",
+      "channels": {
+        "ch1": "CLOSED",
+        "ch2": "REQUESTED"
+      },
+      "connectionDetails": {
+        "clientKeepaliveTimeout": 60,
+        "clientVersion": "<version>",
+        "protocolVersion": "0.1",
+        "serverKeepaliveTimeout": 60,
+        "serverVersion": "0.1-srv"
+      },
+      "connectionState": "CONNECTED",
+      "event": "state"
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTED",
+      "state": "NOT_CONNECTED"
+    },
+    {
+      "event": "authState",
+      "prev": "AUTHORIZED",
+      "state": "UNAUTHORIZED"
+    }
+  ],
+  "frames": [
+    [
+      {
+        "acceptKeepaliveTimeout": 60,
+        "channel": 0,
+        "keepaliveTimeout": 60,
+        "type": "SETUP",
+        "version": "<version>"
+      },
+      {
+        "channel": 1,
+        "parameters": {},
+        "service": "SVC",
+        "type": "CHANNEL_REQUEST"
+      },
+      {
+        "channel": 3,
+        "parameters": {},
+        "service": "SVC",
+        "type": "CHANNEL_REQUEST"
+      }
+    ],
+    [
+      {
+        "acceptKeepaliveTimeout": 60,
+        "channel": 0,
+        "keepaliveTimeout": 60,
+        "type": "SETUP",
+        "version": "<version>"
+      },
+      {
+        "channel": 3,
+        "parameters": {},
+        "service": "SVC",
+        "type": "CHANNEL_REQUEST"
+      }
+    ]
+  ]
+}

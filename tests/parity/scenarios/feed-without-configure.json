@@ -1,0 +1,23 @@
+{
+  "name": "feed-without-configure",
+  "description": "Feed opened without configure sends no FEED_SETUP and defaults to FULL",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "openFeed", "ref": "f1", "contract": "AUTO", "options": { "batchSubscriptionsTime": 20 } } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "FEED" } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "FEED" } },
+    { "idle": 50 },
+    { "client": { "op": "feedAdd", "ref": "f1", "subscriptions": [{ "type": "Quote", "symbol": "MSFT" }] } },
+    { "expect": { "type": "FEED_SUBSCRIPTION", "channel": 1, "add": [{ "type": "Quote", "symbol": "MSFT" }] } },
+    { "send": { "type": "FEED_DATA", "channel": 1, "data": [{ "eventType": "Quote", "eventSymbol": "MSFT", "bidPrice": 300 }] } },
+    { "settle": 60 },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}

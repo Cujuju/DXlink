@@ -1,0 +1,28 @@
+{
+  "name": "generic-channel",
+  "description": "Generic channel open, send, receive, send error, and close",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "openChannel", "ref": "ch1", "service": "ECHO", "parameters": { "mode": "test" } } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "ECHO", "parameters": { "mode": "test" } } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "ECHO", "parameters": { "mode": "test" } } },
+    { "settle": 60 },
+    { "client": { "op": "channelSend", "ref": "ch1", "message": { "type": "PING", "n": 1 } } },
+    { "expect": { "type": "PING", "channel": 1, "n": 1 } },
+    { "send": { "type": "PONG", "channel": 1, "n": 1 } },
+    { "settle": 60 },
+    { "client": { "op": "channelError", "ref": "ch1", "error": "BAD_ACTION", "message": "Client error" } },
+    { "expect": { "type": "ERROR", "channel": 1, "error": "BAD_ACTION", "message": "Client error" } },
+    { "client": { "op": "channelClose", "ref": "ch1" } },
+    { "expect": { "type": "CHANNEL_CANCEL", "channel": 1 } },
+    { "client": { "op": "state" } },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}

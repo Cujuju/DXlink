@@ -1,0 +1,25 @@
+{
+  "name": "feed-timeseries-indexed",
+  "description": "Time series (fromTime) and indexed (source) subscriptions are preserved and keyed separately",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "openFeed", "ref": "f1", "contract": "HISTORY", "options": { "batchSubscriptionsTime": 20 } } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "FEED", "parameters": { "contract": "HISTORY" } } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "FEED" } },
+    { "settle": 60 },
+    { "client": { "op": "feedAdd", "ref": "f1", "subscriptions": [{ "type": "Candle", "symbol": "AAPL{=d}", "fromTime": 1700000000000 }, { "type": "Order", "symbol": "AAPL", "source": "NTV" }, { "type": "Order", "symbol": "AAPL", "source": "BZX" }] } },
+    { "expect": { "type": "FEED_SUBSCRIPTION", "channel": 1 } },
+    { "client": { "op": "feedSubscriptions", "ref": "f1" } },
+    { "client": { "op": "feedRemove", "ref": "f1", "subscriptions": [{ "type": "Order", "symbol": "AAPL", "source": "NTV" }] } },
+    { "expect": { "type": "FEED_SUBSCRIPTION", "channel": 1, "remove": [{ "type": "Order", "symbol": "AAPL", "source": "NTV" }] } },
+    { "client": { "op": "feedSubscriptions", "ref": "f1" } },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "keepalive-timeout",
+  "description": "Server is silent past its keepaliveTimeout; client sends ERROR/TIMEOUT and reconnects",
+  "config": { "keepaliveInterval": 10, "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 0.25, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "expect": { "type": "ERROR", "channel": 0, "error": "TIMEOUT" } },
+    { "expectClosed": true },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ]
+}

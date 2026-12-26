@@ -1,0 +1,34 @@
+{
+  "name": "feed-compact-incomplete",
+  "description": "COMPACT FEED_DATA with a bad pair (non-multiple value count) followed by a valid pair",
+  "config": { "maxReconnectDelay": 0.05 },
+  "steps": [
+    { "client": { "op": "connect" } },
+    { "expectConnection": true },
+    { "expect": { "type": "SETUP", "channel": 0 } },
+    { "send": { "type": "SETUP", "channel": 0, "version": "0.1-srv", "keepaliveTimeout": 60, "acceptKeepaliveTimeout": 60 } },
+    { "send": { "type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED" } },
+    { "settle": 60 },
+    { "client": { "op": "openFeed", "ref": "f1", "contract": "AUTO", "options": { "batchSubscriptionsTime": 20 } } },
+    { "expect": { "type": "CHANNEL_REQUEST", "channel": 1, "service": "FEED" } },
+    { "send": { "type": "CHANNEL_OPENED", "channel": 1, "service": "FEED" } },
+    { "send": { "type": "FEED_CONFIG", "channel": 1, "dataFormat": "COMPACT", "eventFields": { "Quote": ["eventSymbol", "bidPrice", "askPrice"], "Trade": ["eventSymbol", "price"] } } },
+    { "send": { "type": "FEED_DATA", "channel": 1, "data": ["Quote", ["AAPL", 150], "Trade", ["AAPL", 151]] } },
+    { "settle": 60 },
+    { "client": { "op": "disconnect" } },
+    { "expectClosed": true }
+  ],
+  "differences": {
+    "reason": "Official library drops the entire COMPACT message when a pair is malformed; Rust crate drops only the bad pair and delivers valid pairs.",
+    "client": [
+      { "event": "connectionState", "prev": "NOT_CONNECTED", "state": "CONNECTING" },
+      { "event": "connectionState", "prev": "CONNECTING", "state": "CONNECTED" },
+      { "event": "authState", "prev": "UNAUTHORIZED", "state": "AUTHORIZED" },
+      { "event": "channelState", "prev": "REQUESTED", "ref": "f1", "state": "OPENED" },
+      { "config": { "aggregationPeriod": null, "dataFormat": "COMPACT", "eventFields": { "Quote": ["eventSymbol", "bidPrice", "askPrice"], "Trade": ["eventSymbol", "price"] } }, "event": "feedConfig", "ref": "f1" },
+      { "event": "feedEvents", "events": [{ "eventSymbol": "AAPL", "eventType": "Trade", "price": 151 }], "ref": "f1" },
+      { "event": "connectionState", "prev": "CONNECTED", "state": "NOT_CONNECTED" },
+      { "event": "authState", "prev": "AUTHORIZED", "state": "UNAUTHORIZED" }
+    ]
+  }
+}

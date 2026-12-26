@@ -1,0 +1,73 @@
+{
+  "client": [
+    {
+      "event": "connectionState",
+      "prev": "NOT_CONNECTED",
+      "state": "CONNECTING"
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTING",
+      "state": "CONNECTED"
+    },
+    {
+      "event": "authState",
+      "prev": "UNAUTHORIZED",
+      "state": "AUTHORIZED"
+    },
+    {
+      "event": "rpcItem",
+      "ref": "r1",
+      "value": {
+        "n": 1
+      }
+    },
+    {
+      "event": "rpcItem",
+      "ref": "r1",
+      "value": {
+        "n": 2
+      }
+    },
+    {
+      "event": "rpcEnd",
+      "ref": "r1"
+    },
+    {
+      "event": "connectionState",
+      "prev": "CONNECTED",
+      "state": "NOT_CONNECTED"
+    },
+    {
+      "event": "authState",
+      "prev": "AUTHORIZED",
+      "state": "UNAUTHORIZED"
+    }
+  ],
+  "frames": [
+    [
+      {
+        "acceptKeepaliveTimeout": 60,
+        "channel": 0,
+        "keepaliveTimeout": 60,
+        "type": "SETUP",
+        "version": "<version>"
+      },
+      {
+        "channel": 1,
+        "parameters": {
+          "methodName": "Watch"
+        },
+        "service": "Ticks",
+        "type": "CHANNEL_REQUEST"
+      },
+      {
+        "channel": 1,
+        "payload": {
+          "symbol": "AAPL"
+        },
+        "type": "CHANNEL_DATA"
+      }
+    ]
+  ]
+}
