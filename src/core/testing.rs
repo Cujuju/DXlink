@@ -114,6 +114,7 @@ struct MockChannelState {
     state_listeners: Listeners<ChannelStateListenerFn>,
     error_listeners: Listeners<ErrorListenerFn>,
     open_while_attaching: bool,
+    on_next_send: Option<Box<dyn FnOnce() + Send>>,
 }
 
 /// Test double implementing [`DXLinkChannel`].
@@ -145,12 +146,18 @@ impl MockChannel {
                 state_listeners: Listeners::new(),
                 error_listeners: Listeners::new(),
                 open_while_attaching: false,
+                on_next_send: None,
             })),
         }
     }
 
     pub(crate) fn options(&self) -> ChannelOptions {
         self.options
+    }
+
+    /// Runs `hook` inside the next `send`, while the sending service is still dispatching.
+    pub(crate) fn on_next_send(&self, hook: Box<dyn FnOnce() + Send>) {
+        self.inner.transact(|s, _| s.on_next_send = Some(hook));
     }
 
     pub(crate) fn sent_messages(&self) -> Vec<ChannelMessage> {
@@ -176,13 +183,7 @@ impl MockChannel {
                 let inner = Arc::clone(&self.inner);
                 let msg = Arc::clone(&msg);
                 effects.push(move || {
-                    let listener = inner.read(|s| {
-                        if s.state == ChannelState::Closed {
-                            None
-                        } else {
-                            s.message_listeners.get(id)
-                        }
-                    });
+                    let listener = inner.read(|s| s.message_listeners.get(id));
                     if let Some(l) = listener {
                         l(&msg);
                     }
@@ -241,11 +242,14 @@ impl DXLinkChannel for MockChannel {
     }
 
     fn send(&self, message: ChannelMessage) -> Result<(), ChannelNotReady> {
-        self.inner.transact(|s, _| {
+        self.inner.transact(|s, effects| {
             if s.state != ChannelState::Opened {
                 return Err(ChannelNotReady);
             }
             s.sent_messages.push(message);
+            if let Some(hook) = s.on_next_send.take() {
+                effects.push(hook);
+            }
             Ok(())
         })
     }

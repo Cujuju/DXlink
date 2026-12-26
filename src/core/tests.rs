@@ -361,3 +361,10 @@ fn mock_client_and_channel_basics() {
     });
     assert!(err_seen.load(Ordering::SeqCst));
 }
+
+#[tokio::test(start_paused = true)]
+async fn default_scheduler_accepts_the_largest_delay() {
+    let scheduler = DefaultScheduler::new();
+    scheduler.schedule(Box::new(|| {}), Duration::MAX, "far");
+    assert!(scheduler.has("far"));
+}

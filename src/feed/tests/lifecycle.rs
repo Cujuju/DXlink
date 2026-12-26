@@ -403,3 +403,29 @@ fn panicking_listener_does_not_block_remaining_listeners() {
     // Feed remains usable after panic.
     let _extra: DXLinkFeed = feed.clone();
 }
+
+#[test]
+fn data_received_before_a_server_close_is_delivered_when_dispatch_is_busy() {
+    let (_client, feed, channel, _sched) = setup_feed(FeedContract::Auto, FeedOptions::default());
+    channel.set_state(ChannelState::Opened);
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let (configs, events, states) = (Arc::clone(&log), Arc::clone(&log), Arc::clone(&log));
+    feed.add_config_change_listener(Box::new(move |_| configs.lock().unwrap().push("config")));
+    feed.add_event_listener(Box::new(move |_| events.lock().unwrap().push("event")));
+    feed.add_state_change_listener(Box::new(move |_, _| states.lock().unwrap().push("state")));
+
+    let server = Arc::clone(&channel);
+    channel.on_next_send(Box::new(move || {
+        server.push_message(config_msg(json!({ "aggregationPeriod": 1 })));
+        server.push_message(data_msg(
+            json!([{ "eventType": "Quote", "eventSymbol": "A" }]),
+        ));
+        server.set_state(ChannelState::Closed);
+    }));
+    feed.configure(FeedAcceptConfig {
+        accept_data_format: Some(FeedDataFormat::Compact),
+        ..FeedAcceptConfig::default()
+    });
+
+    assert_eq!(*log.lock().unwrap(), ["config", "event", "state"]);
+}

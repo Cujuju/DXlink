@@ -257,6 +257,10 @@ impl FeedInner {
         close_channel: bool,
         effects: &mut Effects,
     ) {
+        if close_channel {
+            s.config_listeners.clear(effects);
+            s.event_listeners.clear(effects);
+        }
         let prev = s.state;
         if prev == ChannelState::Closed {
             return;
@@ -268,8 +272,6 @@ impl FeedInner {
         s.pending_remove.clear();
         s.pending_reset = false;
         s.known_event_types.clear();
-        s.config_listeners.clear(effects);
-        s.event_listeners.clear(effects);
 
         let streams: Vec<Arc<StreamInner>> = s.streams.drain(..).map(|(_, st)| st).collect();
         for stream in streams {
@@ -285,7 +287,10 @@ impl FeedInner {
 
         let inner = Arc::clone(self);
         effects.push(move || {
+            // After a server close, data received before it has been delivered by now.
             inner.dispatcher.transact(|s, effects| {
+                s.config_listeners.clear(effects);
+                s.event_listeners.clear(effects);
                 s.state_listeners.clear(effects);
             });
         });

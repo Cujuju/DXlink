@@ -37,6 +37,8 @@ This crate keeps those guarantees across threads.
 - A panicking listener is caught and logged. The remaining listeners still run.
 - Listeners are looked up at delivery, so a removed listener is not called again.
 - After `close()` on a channel returns, no queued payload for it is delivered.
+- When the server closes a channel, or a lost connection ends it, everything received before that is
+  delivered first, then the `Closed` state. The client then forgets the channel.
 - Timers and connector callbacks can race with cancellation. Each carries the connection epoch it
   belongs to and rechecks its precondition under the lock.
 

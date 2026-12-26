@@ -69,9 +69,10 @@ impl Scheduler for DefaultScheduler {
             return;
         };
 
-        let deadline = {
+        // Created here, so the delay counts from this call; `sleep` accepts any delay.
+        let sleep = {
             let _guard = handle.enter();
-            tokio::time::Instant::now() + delay
+            tokio::time::sleep(delay)
         };
 
         let mut state = lock_mutex(&self.inner);
@@ -81,7 +82,7 @@ impl Scheduler for DefaultScheduler {
         let inner = Arc::clone(&self.inner);
         let key_owned = key.to_owned();
         let join_handle = handle.spawn(async move {
-            tokio::time::sleep_until(deadline).await;
+            sleep.await;
             let should_run = {
                 let mut state = lock_mutex(&inner);
                 match state.entries.get(&key_owned) {
