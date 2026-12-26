@@ -17,6 +17,8 @@ include = [
     "LICENSE",
     "examples/**/*.rs",
     "tests/**/*.rs",
+    "tests/parity/scenarios/*.json",
+    "tests/parity/golden/*.json",
     "Makefile",
     "rust-toolchain.toml",
     "Draws/**/*.png",

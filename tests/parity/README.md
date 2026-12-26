@@ -13,6 +13,17 @@ npm run check             # run all scenarios in parallel and diff against golde
 node runner.mjs --check connect-with-token  # run one scenario
 ```
 
+### Rust runner
+
+From the repository root (no Node required):
+
+```bash
+cargo test --all-features --test parity
+DXLINK_PARITY_SCENARIO=connect-with-token cargo test --all-features --test parity
+```
+
+The Rust integration test replays every `scenarios/<name>.json` over a local WebSocket against this crate and compares the normalized trace against `golden/<name>.json` (or `differences.client` / `differences.frames` where declared).
+
 ## Scenario format
 
 Each `scenarios/<name>.json` file is pure data:

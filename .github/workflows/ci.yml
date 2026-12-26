@@ -42,6 +42,21 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace --all-features
 
+  parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+        working-directory: tests/parity
+      - run: npm run check
+        working-directory: tests/parity
+      - run: cargo test --test parity --all-features
+
   # RustSec advisory scan. Cargo.lock is deliberately not committed for this
   # library, so the graph is resolved fresh here: this is what a consumer
   # actually gets, not a snapshot pinned months ago.
