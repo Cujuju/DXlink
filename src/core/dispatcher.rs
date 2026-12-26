@@ -24,10 +24,6 @@ impl Effects {
     {
         self.items.push(Box::new(effect));
     }
-
-    pub(crate) fn is_empty(&self) -> bool {
-        self.items.is_empty()
-    }
 }
 
 struct QueueState {

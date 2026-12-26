@@ -109,7 +109,6 @@ type AuthStateListenerFn = dyn Fn(AuthState, AuthState) + Send + Sync;
 struct MockChannelState {
     state: ChannelState,
     sent_messages: Vec<ChannelMessage>,
-    sent_errors: Vec<(ErrorType, String)>,
     message_listeners: Listeners<MessageListenerFn>,
     state_listeners: Listeners<ChannelStateListenerFn>,
     error_listeners: Listeners<ErrorListenerFn>,
@@ -141,7 +140,6 @@ impl MockChannel {
             inner: Arc::new(Dispatcher::new(MockChannelState {
                 state: ChannelState::Requested,
                 sent_messages: Vec::new(),
-                sent_errors: Vec::new(),
                 message_listeners: Listeners::new(),
                 state_listeners: Listeners::new(),
                 error_listeners: Listeners::new(),
@@ -167,10 +165,6 @@ impl MockChannel {
     pub(crate) fn take_sent_messages(&self) -> Vec<ChannelMessage> {
         self.inner
             .transact(|s, _| std::mem::take(&mut s.sent_messages))
-    }
-
-    pub(crate) fn sent_errors(&self) -> Vec<(ErrorType, String)> {
-        self.inner.read(|s| s.sent_errors.clone())
     }
 
     pub(crate) fn push_message(&self, message: ChannelMessage) {
@@ -254,7 +248,7 @@ impl DXLinkChannel for MockChannel {
         })
     }
 
-    fn send_error(&self, error_type: ErrorType, message: &str) -> Result<(), SendErrorFailure> {
+    fn send_error(&self, error_type: ErrorType, _message: &str) -> Result<(), SendErrorFailure> {
         if error_type.is_client_side() {
             return Err(SendErrorFailure::ClientSideErrorType(error_type));
         }
@@ -262,7 +256,6 @@ impl DXLinkChannel for MockChannel {
             if s.state != ChannelState::Opened {
                 return Err(SendErrorFailure::NotReady);
             }
-            s.sent_errors.push((error_type, message.to_owned()));
             Ok(())
         })
     }
@@ -418,22 +411,6 @@ impl MockClient {
                     let listener = inner.read(|s| s.auth_state_listeners.get(id));
                     if let Some(l) = listener {
                         l(new_state, prev);
-                    }
-                });
-            }
-        });
-    }
-
-    pub(crate) fn push_error(&self, error: DXLinkError) {
-        let err = Arc::new(error);
-        self.inner.transact(|s, effects| {
-            for id in s.error_listeners.ids() {
-                let inner = Arc::clone(&self.inner);
-                let err = Arc::clone(&err);
-                effects.push(move || {
-                    let listener = inner.read(|s| s.error_listeners.get(id));
-                    if let Some(l) = listener {
-                        l(&err);
                     }
                 });
             }

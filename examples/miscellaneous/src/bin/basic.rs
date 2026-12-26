@@ -1,117 +1,100 @@
-use dxlink::{DXLinkClient, EventType, FeedSubscription, MarketEvent};
+use std::collections::BTreeMap;
 use std::env;
 use std::error::Error;
 use std::time::Duration;
-use tokio::time::sleep;
-use tracing::info;
+
+use dxlink::feed::events::{EventType, MarketEvent};
+use dxlink::{
+    ClientConfig, DXLinkClient, DXLinkFeed, DXLinkWebSocketClient, FeedAcceptConfig, FeedContract,
+    FeedDataFormat, FeedOptions, FeedSubscription,
+};
+use tokio::sync::mpsc;
+use tokio::time::{Instant, timeout};
+use tracing::{info, warn};
+
+const PUBLIC_DEMO_URL: &str = "wss://demo.dxfeed.com/market-data/dxlink-ws";
+const RUN_DURATION: Duration = Duration::from_secs(10);
+const TARGET_QUOTES: usize = 5;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
-    // Configure logging
     tracing_subscriber::fmt::init();
 
-    info!("Starting DXLink client...");
+    let url = env::var("DXLINK_WS_URL").unwrap_or_else(|_| PUBLIC_DEMO_URL.to_owned());
+    let token = env::var("DXLINK_API_TOKEN").unwrap_or_default();
 
-    // Get configuration from environment variables
-    let url = env::var("DXLINK_WS_URL")
-        .unwrap_or_else(|_| "wss://demo.dxfeed.com/market-data/dxlink-ws".to_string());
-    let token = env::var("DXLINK_API_TOKEN").unwrap_or_else(|_| String::new());
-
-    info!("Using DXLink URL: {}", url);
-    if token.is_empty() {
-        info!("No API token provided - using demo mode");
+    info!("Connecting to DXLink server: {url}");
+    let client = DXLinkWebSocketClient::new(ClientConfig::default());
+    client.add_error_listener(Box::new(|err| {
+        warn!("DXLink error ({:?}): {}", err.error_type, err.message);
+    }));
+    if !token.is_empty() {
+        client.set_auth_token(&token);
     }
+    client.connect(&url);
 
-    let mut client = DXLinkClient::new(&url, &token);
-
-    info!("Connecting to DXLink server...");
-    let mut event_stream = client.connect().await?;
-    info!("Connection successful!");
-
-    // Create channel for feed
-    info!("Creating channel...");
-    let channel_id = client.create_feed_channel("AUTO").await?;
-    info!("Channel created: {}", channel_id);
-
-    // Setup channel - IMPORTANT: Include all event fields you need
-    info!("Setting up channel...");
-    client
-        .setup_feed(channel_id, &[EventType::Quote, EventType::Trade])
-        .await?;
-    info!("Channel setup complete");
-
-    // Register callback for events
-    client.on_event("AAPL", |event| {
-        info!("AAPL event received: {:?}", event);
+    let feed = DXLinkFeed::new(&client, FeedContract::Auto, FeedOptions::default());
+    let mut fields = BTreeMap::new();
+    for event_type in [EventType::Quote, EventType::Trade] {
+        fields.insert(
+            event_type.as_str().to_owned(),
+            event_type
+                .fields()
+                .iter()
+                .map(|s| (*s).to_owned())
+                .collect(),
+        );
+    }
+    feed.configure(FeedAcceptConfig {
+        accept_aggregation_period: Some(0.1),
+        accept_data_format: Some(FeedDataFormat::Compact),
+        accept_event_fields: Some(fields),
     });
 
-    // Process events in a separate task
-    tokio::spawn(async move {
-        info!("Waiting for events...");
-        while let Some(event) = event_stream.recv().await {
-            match &event {
-                MarketEvent::Quote(quote) => {
-                    info!(
-                        "Quote: {} - Bid: {} x {}, Ask: {} x {}",
-                        quote.event_symbol,
-                        quote.bid_price,
-                        quote.bid_size,
-                        quote.ask_price,
-                        quote.ask_size
-                    );
-                }
-                MarketEvent::Trade(trade) => {
-                    info!(
-                        "Trade: {} - Price: {}, Size: {}, Volume: {}",
-                        trade.event_symbol, trade.price, trade.size, trade.day_volume
-                    );
-                }
-                _ => info!("Other event type: {:?}", event),
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    feed.add_event_listener(Box::new(move |batch| {
+        for raw in batch {
+            if let Ok(event) = MarketEvent::try_from(raw) {
+                let _ = tx.send(event);
             }
         }
-    });
+    }));
 
-    // Subscribe to symbols
-    info!("Subscribing to symbols...");
-    let subscriptions = vec![
-        FeedSubscription {
-            event_type: "Quote".to_string(),
-            symbol: "AAPL".to_string(),
-            from_time: None,
-            source: None,
-        },
-        FeedSubscription {
-            event_type: "Trade".to_string(),
-            symbol: "AAPL".to_string(),
-            from_time: None,
-            source: None,
-        },
-        // Additional popular symbols
-        FeedSubscription {
-            event_type: "Quote".to_string(),
-            symbol: "MSFT".to_string(),
-            from_time: None,
-            source: None,
-        },
-        FeedSubscription {
-            event_type: "Quote".to_string(),
-            symbol: "BTC/USD:GDAX".to_string(),
-            from_time: None,
-            source: None,
-        },
-    ];
+    feed.add_subscriptions([
+        FeedSubscription::new("Quote", "AAPL"),
+        FeedSubscription::new("Trade", "AAPL"),
+        FeedSubscription::new("Quote", "MSFT"),
+        FeedSubscription::new("Quote", "BTC/USD:GDAX"),
+    ]);
 
-    client.subscribe(channel_id, subscriptions).await?;
-    info!("Subscription successful");
+    let deadline = Instant::now() + RUN_DURATION;
+    let mut quotes_seen = 0usize;
+    while quotes_seen < TARGET_QUOTES {
+        let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
+            break;
+        };
+        match timeout(remaining, rx.recv()).await {
+            Ok(Some(MarketEvent::Quote(q))) => {
+                println!(
+                    "Quote: {} - Bid: {:?} x {:?}, Ask: {:?} x {:?}",
+                    q.event_symbol, q.bid_price, q.bid_size, q.ask_price, q.ask_size
+                );
+                quotes_seen += 1;
+            }
+            Ok(Some(MarketEvent::Trade(t))) => {
+                println!(
+                    "Trade: {} - Price: {:?}, Size: {:?}, Volume: {:?}",
+                    t.event_symbol, t.price, t.size, t.day_volume
+                );
+            }
+            Ok(Some(other)) => {
+                println!("Event: {other:?}");
+            }
+            Ok(None) | Err(_) => break,
+        }
+    }
 
-    // Keep connection active for 2 minutes
-    info!("Receiving data for 2 minutes...");
-    sleep(Duration::from_secs(120)).await;
-
-    // Cleanup
-    info!("Disconnecting...");
-    client.disconnect().await?;
-    info!("Disconnection successful");
-
+    feed.close();
+    client.disconnect();
     Ok(())
 }
